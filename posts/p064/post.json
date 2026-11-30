@@ -1,0 +1,63 @@
+{
+ "id": "p064",
+ "track": "A",
+ "group": "V",
+ "slot": "2026-11-14T17:00 Europe/London (17:00 1M+ list #4)",
+ "outlier": "YouTube 'How a Car Engine Works' by Animagraffs (about 19M views, per the 1M+ list in AGENT.md). 17:00 1M+ list #4. Ours: own 3D model, script, words, title and sound; one cylinder, one question.",
+ "topic": "Four-stroke engine: intake, compression, power, exhaust in two crank turns; the spark's push turns the crankshaft",
+ "hook": "HOW DOES AN / ENGINE RUN?",
+ "title": "How an Engine Really Works 🔥",
+ "principle": "In a four-stroke engine the piston goes down (intake, intake valve open), up (compression, both valves shut), is pushed down by the burning gas after the spark (power, the only stroke that does work) and goes up again (exhaust, exhaust valve open); the connecting rod and crankshaft turn this up-and-down push into rotation, and one cycle takes two crank turns while the cams turn once.",
+ "caption": "How an Engine Really Works 🔥\nGuess: how many crank turns for ONE spark? 👇\nFollow @whyloop.hq for a new machine every day\n#engine #howitworks #mechanism #engineering #mechanicalengineering",
+ "firstComment": "Answer: two turns 🔧\n\nInside each cylinder, the piston does four strokes:\n1. Intake: the intake valve opens and the piston moves down, pulling in fuel and air.\n2. Compression: both valves close and the piston moves up, squeezing the mixture.\n3. Power: near the top, the spark plug fires. The burning gas pushes the piston down hard. This is the only stroke that does work.\n4. Exhaust: the exhaust valve opens and the piston moves up, pushing the burnt gas out.\n\nThe connecting rod turns that up-and-down push into the crankshaft's spin. Four strokes take two turns of the crankshaft, so the camshafts that open the valves turn at half the crank's speed.\n\n(Simplified 3D model of a one-cylinder engine, slowed down. Many engines have several cylinders and different valve layouts.)\n\nSources:\nBritannica, Four-stroke cycle (intake with the inlet valve open, compression with both valves closed, ignition by an electric spark, power, exhaust through the open exhaust valve; each cycle requires four strokes of the piston and two revolutions of the crankshaft): https://www.britannica.com/technology/four-stroke-cycle\nWikipedia, Four-stroke engine (the compressed air-fuel mixture is ignited by a spark plug; the power stroke produces the work that turns the crankshaft; valves are typically operated by a camshaft rotating at half the speed of the crankshaft): https://en.wikipedia.org/wiki/Four-stroke_engine",
+ "altText": "3D animation of a one-cylinder engine, with a voiceover. A finned aluminum engine with a black ribbed valve cover, a spark plug wire, a chrome exhaust pipe, an air filter and a round polished side cover, under the question How does an engine run? A red circle marks the spark plug. Text: Fire only pushes. Wheels need spin. The front half of the engine slides away to show the inside, with the cut faces in red: a piston in a cylinder, a rod down to the crankshaft, two valves under two camshafts and a spark plug in the middle. A small dial at the bottom counts turn 1 of 2 and turn 2 of 2. 1, intake: the blue intake valve opens, the piston moves down and blue fuel and air flow in. 2, compression: both valves are shut and the piston moves up, squeezing the blue gas. 3, power, in slow motion: the spark plug sparks, the gas flashes orange, Bang!, and the piston is pushed down; an arrow shows the push and a curved arrow shows the crankshaft turning. 4, exhaust: the orange exhaust valve opens and the piston pushes gray burnt gas out. The payoff reads Spark. Push. The crank spins. The engine closes and a follow line appears before the video loops.",
+ "onScreen": [
+  "HOW DOES AN / ENGINE RUN?",
+  "FIRE ONLY PUSHES",
+  "WHEELS NEED SPIN",
+  "PISTON",
+  "CYLINDER",
+  "ROD",
+  "CRANKSHAFT",
+  "INTAKE",
+  "PISTON DOWN: FUEL AND AIR IN",
+  "INTAKE VALVE",
+  "CAMSHAFT",
+  "COMPRESSION",
+  "BOTH VALVES SHUT: SQUEEZE",
+  "SPARK PLUG",
+  "BANG!",
+  "POWER",
+  "PUSH TURNS THE CRANK",
+  "EXHAUST",
+  "PISTON UP: BURNT GAS OUT",
+  "EXHAUST VALVE",
+  "TURN 1 OF 2",
+  "SPARK. PUSH.",
+  "THE CRANK SPINS.",
+  "FOLLOW → NEW MACHINE TOMORROW"
+ ],
+ "sources": [
+  "https://www.britannica.com/technology/four-stroke-cycle",
+  "https://en.wikipedia.org/wiki/Four-stroke_engine"
+ ],
+ "learningApplied": "13 Nov reviewer R2 rebuild: recognisable outside (finned barrel, ribbed valve cover, chrome exhaust, air filter, polished side cover), lit satin section caps, opaque cast aluminium + solid matte piston, closer camera, fixed dark caption band at the top, 1.3x subtitles, soft gas puffs, contact shadow. Clarity format kept (VO per step, numbered steps, pinned tags, slow motion at the spark).",
+ "status": "scheduled",
+ "visualScore": {
+  "v2_R1": 4,
+  "v2_R2": 4,
+  "v3_R1": 5,
+  "v3_R2": 5,
+  "note": "v3 rebuild (14 Nov 05:07): 5 after 2 rounds; scheduled because only the HARD GATE blocks (AGENT 0/5) and the 17:00 slot must not be empty (priority 1); 13:07 run may replace it with a 6+ Reel"
+ },
+ "qualityAudit": {
+  "technical": "PASS 1080x1920 30 fps H.264 High yuv420p + AAC 48 kHz, 44.0 s, first/last frame luma 90.9",
+  "audio": "PASS -15.1 LUFS, -2.8 dBTP, HP4k gap 19.3 dB (mix unchanged)",
+  "mechanism": "PASS check.py re-run 14 Nov: lift err 0.0 mm, valve-piston 13.02 mm, rod-liner 4.68 mm, web-skirt 11.0 mm, valves shut 235-480 deg, loop 10.0 cycles; new static parts (fins, pipes, covers) clear of all moving parts",
+  "facts": "PASS Britannica four-stroke cycle + Wikipedia Four-stroke engine (opened this run)",
+  "text": "PASS pyspellchecker (only handle/hashtag/URL flags), hook 100 px, captions 60-80 px, labels 44-52 px, safe zones checked on the 0.5 s frame",
+  "look": "PASS 6 stills + safe-zone frame reviewed (no glitches, black frames or cut-off text)",
+  "clarity": "PASS v3 R1 fresh reviewer: explanation correct (piston/rod/crank turn the push into spin; intake, compression, spark+power, exhaust), 14yo YES; round-2 changes were framing/overlay only (crank kept in view, crank arrow synced, TURN 1 OF 2)",
+  "reference": "original 1M+ frames not reachable (youtube.com / i.ytimg.com blocked by the network proxy); reference criteria scored by the visual reviewer: recognisable 6, materials 4, one idea per step 7, labels 8"
+ }
+}
