@@ -4,11 +4,11 @@ from kokoro_onnx import Kokoro
 TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "What holds this hook up in the ceiling?",
- "Fold the wings, and the toggle fits through the hole.",
+ "Fold its spring-loaded wings, and they fit through the hole.",
  "Once it's through, a spring snaps the wings wide open.",
  "Pull down and turn the hook. The wings clamp the ceiling tight.",
  "Now the wings are much wider than the hole, so it can't pull through.",
- "Wings spread wide. It can't pull through.",
+ "Wings spread wide. The hook stays up.",
 ]
 k = Kokoro(f'{TTS}/model_q8.onnx', f'{TTS}/voices.npz')
 info = []

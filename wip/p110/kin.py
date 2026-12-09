@@ -5,7 +5,7 @@
 import json, math
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
-T = dict(vo0=0.15, phA=0.2, phB=0.75, ohA=0.8, ohB=1.05, cutIn=2.3, s1=2.4, vo1=2.55, fadeA=2.8, fadeB=3.5, pushA=3.6, pushB=6.0,
+T = dict(vo0=0.15, phA=0.15, phB=1.05, ohA=1.1, ohB=1.4, cutIn=2.3, s1=2.4, vo1=2.55, fadeA=3.3, fadeB=4.0, pushA=3.9, pushB=6.0,
          s2=6.2, vo2=6.35, openA=6.9, openB=8.3, s3=9.6, vo3=9.75, pullA=10.2, pullB=11.2, turnA=11.5, turnB=14.5,
          s4=15.2, vo4=15.35, tugA=16.0, tugB=17.2, ans=19.0, vo5=19.15)
 LOOP = 22.5
