@@ -1,0 +1,27 @@
+[
+ {
+  "i": 0,
+  "text": "Can the rope get out of a carabiner?",
+  "dur": 1.621
+ },
+ {
+  "i": 1,
+  "text": "Push the rope against the gate. It swings in, on a hinge at the top.",
+  "dur": 3.605
+ },
+ {
+  "i": 2,
+  "text": "Once the rope is past it, a spring inside the gate pushes it back. Click. Shut.",
+  "dur": 4.245
+ },
+ {
+  "i": 3,
+  "text": "Now pull the rope out. The gate hits the nose, so it can't swing out.",
+  "dur": 3.477
+ },
+ {
+  "i": 4,
+  "text": "The gate only opens inward. The rope can't get out.",
+  "dur": 2.88
+ }
+]

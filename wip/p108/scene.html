@@ -1,0 +1,156 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p108 carabiner "CAN THE ROPE / GET OUT?" (group E, track A). Built from kit/kit.js. Units mm.
+// Carabiner local frame = kin.py frame (hinge pivot H=(20,-34), gate up to the nose); CARA is rotated 180 deg about z: hinge at the top, nose + rope basket at the bottom.
+// kin.json rows: [t, theta_deg, rope_x, rope_y, plunger_ext, cut]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T;
+const st = K.makeKit({ fov: 30, bg: 0x4a4440, envIntensity: 1.15, near: 2, far: 20000 });
+const { scene, camera } = st;
+const M = K.materials();
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const D2R = Math.PI / 180;
+M.frame = phys({ color: 0x2f6fe0, metalness: 0.85, roughness: 0.27, clearcoat: 0.6, clearcoatRoughness: 0.2, envMapIntensity: 1.25 });
+M.gate = phys({ color: 0xd3d8de, metalness: 1, roughness: 0.22, envMapIntensity: 1.35 });
+M.pin = phys({ color: 0xb9bec4, metalness: 1, roughness: 0.3 });
+// rope: kernmantle sheath (red with white flecks, diagonal weave)
+const ropeTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#c4231c'; g.fillRect(0, 0, 256, 64);
+  for (let i = -64; i < 320; i += 16) { g.strokeStyle = 'rgba(70,0,0,0.45)'; g.lineWidth = 5; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 64); g.stroke();
+    g.strokeStyle = 'rgba(255,240,220,0.85)'; g.lineWidth = 3; if ((i / 16) % 3 === 0) { g.beginPath(); g.moveTo(i + 8, 0); g.lineTo(i + 40, 64); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(110, 2); t.anisotropy = 8; return t; })();
+M.rope = phys({ color: 0xffffff, map: ropeTex, roughness: 0.8, bumpMap: ropeTex, bumpScale: 0.12 });
+M.sling = phys({ color: 0xeceae4, roughness: 0.7, bumpMap: K.grainTex(5, 30), bumpScale: 0.3 });
+// rock wall texture (grey-ochre limestone)
+const rockTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#8b8174'; g.fillRect(0, 0, 1024, 1024);
+  let s = 11; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 900; k++) { const x = rnd() * 1024, y = rnd() * 1024, r = 20 + rnd() * 90, l = 38 + rnd() * 22; g.fillStyle = `hsla(${28 + rnd() * 14},${10 + rnd() * 14}%,${l}%,0.22)`; g.beginPath(); g.ellipse(x, y, r, r * (0.4 + rnd() * 0.6), rnd() * 3, 0, 7); g.fill(); }
+  for (let k = 0; k < 40; k++) { g.strokeStyle = `rgba(40,34,28,${0.25 + rnd() * 0.3})`; g.lineWidth = 1 + rnd() * 3; g.beginPath(); let x = rnd() * 1024, y = rnd() * 1024; g.moveTo(x, y);
+    for (let j = 0; j < 8; j++) { x += (rnd() - 0.5) * 120; y += rnd() * 90; g.lineTo(x, y); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.anisotropy = 4; return t; })();
+const add = (m, p = scene) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+{ const w = add(new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), phys({ color: 0xffffff, map: rockTex, roughness: 0.95, bumpMap: rockTex, bumpScale: 2.5 }))); w.position.set(0, 0, -300); }
+// ---------- carabiner (local frame of kin.py) ----------
+const CARA = new THREE.Group(); CARA.rotation.z = Math.PI; CARA.position.set(-3, 6, 0); scene.add(CARA);
+const curve = new THREE.CatmullRomCurve3(G.FR.map(([x, y]) => V(x, y, 0)), false, 'catmullrom', 0.5);
+add(new THREE.Mesh(new THREE.TubeGeometry(curve, 260, G.RF, 32, false), M.frame), CARA);
+const box = (R, z, mat, r = 1.2) => { const [x0, y0, x1, y1] = R; const m = add(new THREE.Mesh(new K.RBox(x1 - x0, y1 - y0, z, 3, r), mat), CARA); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); return m; };
+const NOSE = box(G.NOSE, 2 * G.RF, M.frame, 2.2); box(G.LIP, 2 * G.RF - 1, M.frame, 1.0);
+{ const e = add(new THREE.Mesh(new THREE.SphereGeometry(G.RF, 32, 20), M.frame), CARA); e.position.set(20, 46, 0); }
+// hinge fork: two cheeks + seat bar + steel pin
+const H = G.H;
+for (const z of [-(G.RG + 1.6), G.RG + 1.6]) { const ch = add(new THREE.Mesh(new K.RBox(15, 17, 2.6, 3, 1.1), M.frame), CARA); ch.position.set(H[0], H[1] - 3.5, z); }
+box(G.SEAT, 2 * G.RG + 0.6, M.frame, 0.8);
+{ const p = add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 2 * G.RG + 7.6, 24), M.pin), CARA); p.rotation.x = Math.PI / 2; p.position.set(H[0], H[1], 0);
+  for (const z of [-(G.RG + 3), G.RG + 3]) { const hd = add(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.8, 24), M.pin), CARA); hd.rotation.x = Math.PI / 2; hd.position.set(H[0], H[1], z + Math.sign(z) * 0.4); } }
+// gate (pivots about H): rod + rounded ends
+const GATE = new THREE.Group(); GATE.position.set(H[0], H[1], 0); CARA.add(GATE);
+{ const c = add(new THREE.Mesh(new THREE.CylinderGeometry(G.RG, G.RG, G.GL, 40), M.gate), GATE); c.position.y = G.GL / 2;
+  for (const y of [0, G.GL]) { const s = add(new THREE.Mesh(new THREE.SphereGeometry(G.RG, 32, 20), M.gate), GATE); s.position.y = y; } }
+// rope (runs along local z through the carabiner)
+const ROPE = new THREE.Group(); CARA.add(ROPE);
+{ const c = new THREE.CatmullRomCurve3([V(-8, 330, -200), V(-5, 160, -150), V(-2, 42, -72), V(0, 0, -15), V(0, 0, 0), V(0, 0, 15), V(3, 42, 72), V(7, 170, 140), V(10, 340, 175)]);
+  add(new THREE.Mesh(new THREE.TubeGeometry(c, 240, G.RR, 24, false), M.rope), ROPE); }
+// sling loop round the narrow (hinge-end) bend, going up out of frame
+{ const c = new THREE.CatmullRomCurve3([V(-4, -320, -6), V(-1, -78, -7), V(0, -60.5, -8.6), V(0, -50.8, -5.2), V(0, -48.6, 0), V(0, -50.8, 5.2), V(0, -60.5, 8.6), V(1, -78, 7), V(4, -320, 6)]);
+  add(new THREE.Mesh(new THREE.TubeGeometry(c, 200, 2.6, 16, false), M.sling), CARA); }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 0, 0), 130, { key: 2.5, rim: 2.4, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+{ const sun = new THREE.DirectionalLight(0xfff0d8, 1.3); sun.position.set(400, 500, 700); scene.add(sun); scene.add(new THREE.HemisphereLight(0xdce8ff, 0x5a4a3a, 0.55)); }
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (Math.abs(b[2] - a[2]) > 5) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); GATE.rotation.z = k[1] * D2R; ROPE.position.set(k[2], k[3], 0);
+  const gl = (t > T.pushA + 1.9 && t < T.slowB - 2.6) || (t > T.hkA + 0.4 && t < T.hkB) ? 0.45 : 0; K.glow(GATE, gl, 0x2f8cff);
+  K.glow(NOSE, (t >= T.pullB - 0.1 && t < T.tugB + 0.6) ? 0.55 : 0, 0x3dff7a);
+  CARA.updateMatrixWorld(true); K.shoot(st, CAMK, t);
+}
+// ---------- camera ----------
+const ck = (t, p, dist, el, az) => [t, p[0], p[1], p[2], dist, el, az];
+const WIDE = [0, 22, 0], CLOSE = [-14, 6, 0];
+const CAMK = [ck(0, WIDE, 370, 5, 28), ck(T.cutA, WIDE, 370, 5, 28), ck(T.cutB + 0.2, CLOSE, 315, 4, 24), ck(T.ans, CLOSE, 315, 4, 24), ck(T.ans + 1.4, WIDE, 370, 5, 28), ck(LOOP, WIDE, 370, 5, 28)];
+// ---------- overlay ----------
+const LW = (x, y, z = 0) => S.toScreen(camera, V(x, y, z).applyMatrix4(CARA.matrixWorld));
+const GW = (x, y) => { const th = (KK ? KK[1] : 0) * D2R; return LW(H[0] + x * Math.cos(th) - y * Math.sin(th), H[1] + x * Math.sin(th) + y * Math.cos(th)); };   // point in the gate's own frame
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function burst(g2, a, x, y) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 9; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * 60, y + Math.sin(an) * 60); g2.lineTo(x + Math.cos(an) * 100, y + Math.sin(an) * 100); g2.stroke(); } g2.restore(); }
+function swingArc(g2, a, dir, color) {   // curved arrow round the gate tip: dir +1 = in, -1 = out
+  if (a <= 0) return; const th = (KK ? KK[1] : 0) * D2R, R0 = G.GL + 2, pts = [];
+  for (let i = 0; i <= 16; i++) { const ph = th + dir * (0.03 + 0.22 * i / 16); pts.push(LW(H[0] - R0 * Math.sin(ph), H[1] + R0 * Math.cos(ph))); }
+  g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 22; g2.lineCap = 'round'; g2.beginPath(); pts.forEach(([x, y], i) => i ? g2.lineTo(x, y) : g2.moveTo(x, y)); g2.stroke();
+  g2.strokeStyle = color; g2.lineWidth = 13; g2.stroke(); const [xa, ya] = pts[15], [xb, yb] = pts[16]; const an = Math.atan2(yb - ya, xb - xa);
+  g2.translate(xb, yb); g2.rotate(an); g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(26, 0); g2.lineTo(-8, -22); g2.lineTo(-8, 22); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+// 2D close-up bubble of the hinge (schematic, from the same numbers): gate end, pin, plunger, spring, seat bar
+function bubble(g2, a, t) {
+  if (a <= 0) return; const k = KK; const th = k[1] * D2R, s = k[4]; const cx = 770, cy = 760, R = 150, sc = 15;
+  const [hx, hy] = LW(H[0], H[1]);
+  g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.setLineDash([10, 8]); g2.beginPath(); g2.moveTo(hx, hy); g2.lineTo(cx - R * 0.8, cy - R * 0.6); g2.stroke(); g2.setLineDash([]);
+  g2.beginPath(); g2.arc(cx, cy, R, 0, 7); g2.fillStyle = 'rgba(14,16,22,0.92)'; g2.fill(); g2.lineWidth = 6; g2.strokeStyle = '#ffffff'; g2.stroke(); g2.clip();
+  // world view is rotated 180 deg: local (x,y) -> screen (cx - x*sc, cy + y*sc) about the pivot, pivot drawn 40 px above centre
+  const P = (x, y) => [cx - x * sc, cy - 40 + y * sc];
+  const GP = (x, y) => P(x * Math.cos(th) - y * Math.sin(th), x * Math.sin(th) + y * Math.cos(th));
+  // seat bar
+  g2.fillStyle = '#2f6fe0'; const [sx0, sy0] = P(-8, -(G.H[1] - G.SEAT[3])); g2.fillRect(cx - 9 * sc, sy0, 18 * sc, 2.6 * sc);
+  // gate (rod) in its own frame
+  g2.fillStyle = '#c9ced5'; g2.beginPath(); const c0 = GP(-G.RG, 0), c1 = GP(-G.RG, 14), c2 = GP(G.RG, 14), c3 = GP(G.RG, 0); g2.moveTo(...c0); g2.lineTo(...c1); g2.lineTo(...c2); g2.lineTo(...c3);
+  g2.arc(P(0, 0)[0], P(0, 0)[1], G.RG * sc, -th, Math.PI - th, false); g2.closePath(); g2.fill();
+  // bore + spring + plunger (offset E from the axis)
+  const E = G.E, top = -s + 5.0, sl = 13.2 - top; g2.fillStyle = '#3a3f47'; g2.beginPath(); const b0 = GP(E - 0.9, -s + 0.3), b1 = GP(E - 0.9, 13.4), b2 = GP(E + 0.9, 13.4), b3 = GP(E + 0.9, -s + 0.3);
+  g2.moveTo(...GP(E - 0.9, 0.5)); g2.lineTo(...b1); g2.lineTo(...b2); g2.lineTo(...GP(E + 0.9, 0.5)); g2.closePath(); g2.fill();
+  const act = (t > T.pushA + 1.9 && t < T.slowB - 2.6) || (t > T.hkA + 0.4 && t < T.hkB); const sc2 = act ? '#ffd21f' : '#e8e8e8';
+  g2.strokeStyle = sc2; g2.lineWidth = 5; g2.beginPath(); const N = 9; for (let i = 0; i <= 2 * N; i++) { const y = top + sl * i / (2 * N), x = E + (i === 0 || i === 2 * N ? 0 : (i % 2 ? 0.8 : -0.8)); const p = GP(x, y); i ? g2.lineTo(...p) : g2.moveTo(...p); } g2.stroke();
+  g2.strokeStyle = '#b9bec4'; g2.lineWidth = 0.9 * sc; g2.beginPath(); g2.moveTo(...GP(E, -s)); g2.lineTo(...GP(E, top)); g2.stroke();
+  // pin
+  g2.fillStyle = '#7d848c'; g2.beginPath(); g2.arc(...P(0, 0), 1.6 * sc, 0, 7); g2.fill(); g2.restore();
+  g2.save(); g2.globalAlpha = a; S.outlined(g2, 'SPRING INSIDE', cx - 20, cy + R + 44, 46, sc2); g2.restore();
+}
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t);
+  K.TXT.flash(g2, 0.5 * Math.max(0, 1 - Math.abs(t - T.cutIn) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans);
+  const tipL = () => GW(0, G.GL + G.RG);
+  if (s1) { const [rx, ry] = LW(k[2], k[3]); arrowC(g2, hard(t, T.pushA, T.pushB - 0.7), rx - 170, ry - 40, rx - 60, ry - 10, 26, '#ffffff');
+    S.tag(g2, hard(t, T.cutB, T.s2), 'ROPE', rx, ry, 150, 250, 52, '#ff7a6a');
+    S.tag(g2, hard(t, T.cutB + 0.4, T.s2), 'GATE', ...GW(-G.RG, G.GL * 0.55), -110, 0, 52, '#9cc7ff');
+    S.tag(g2, hard(t, T.cutB + 0.8, T.s2), 'NOSE', ...LW(24, 44), -120, 120, 52, '#ffffff');
+    S.tag(g2, hard(t, T.cutB + 1.2, T.s2), 'HINGE', ...LW(H[0], H[1], 6), -120, -40, 52, '#ffffff');
+    swingArc(g2, hard(t, T.pushA + 1.9, T.pushB), 1, '#ffd21f'); }
+  bubble(g2, hard(t, T.pushA + 1.6, T.s3 - 0.3), t);
+  if (s2) { burst(g2, Math.max(0, 1 - Math.abs(t - 8.95 - 0.12) / 0.45), ...tipL());
+    S.tag(g2, t > 9.1 ? 1 : 0, 'CLICK: SHUT', ...tipL(), -60, 170, 54, '#ffd21f'); }
+  if (s3) { const [rx, ry] = LW(k[2], k[3]); arrowC(g2, hard(t, T.pullA - 0.3, T.tugB), rx - 30, ry - 10, rx - 150, ry + 30, 26, '#ffffff');
+    const ca = (t >= T.pullB - 0.1 && t < T.tugB + 0.6) ? 0.65 + 0.35 * Math.sin((t - T.pullB) * 10) : 0;
+    if (ca > 0) { const [hx, hy] = LW(23, 36.2); g2.save(); g2.globalAlpha = ca; g2.strokeStyle = '#7dff9a'; g2.lineWidth = 8; g2.beginPath(); g2.arc(hx, hy, 38, 0, 7); g2.stroke(); g2.restore(); }
+    S.tag(g2, hard(t, T.pullB, T.ans), 'GATE HITS THE NOSE', ...LW(23, 36.2), 60, 260, 52, '#7dff9a');
+    if (t >= T.tugA && t < T.ans) { swingArc(g2, 1, -1, '#ff5a4a'); const [xx, xy] = GW(9, G.GL + 3); g2.save(); g2.strokeStyle = '#ff3b2e'; g2.lineWidth = 13; g2.lineCap = 'round';
+      g2.beginPath(); g2.moveTo(xx - 30, xy - 30); g2.lineTo(xx + 30, xy + 30); g2.moveTo(xx + 30, xy - 30); g2.lineTo(xx - 30, xy + 30); g2.stroke(); g2.restore(); } }
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'CAN THE ROPE', 'GET OUT?', 112); const [cx, cy] = GW(0, G.GL * 0.6); K.TXT.circle(g2, 1, cx, cy, 70, [210, 190]);
+    burst(g2, Math.max(0, 1 - Math.abs(t - 1.48 - 0.1) / 0.35), ...tipL()); }
+  K.TXT.step(g2, s1, 1, 'PUSH: THE GATE SWINGS IN', 60);
+  K.TXT.step(g2, s2, 2, 'A SPRING SNAPS IT SHUT', 62);
+  K.TXT.step(g2, s3, 3, 'PULL: THE NOSE BLOCKS IT', 60);
+  if (t >= T.ans) { const y = 465; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.75)'; S.rrect(g2, 75, y - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'OPENS ONLY INWARD', S.CX, y - 10, 70, '#ffffff'); S.outlined(g2, "THE ROPE CAN'T GET OUT", S.CX, y + 85, 66, '#ffd21f'); g2.restore(); }
+  if (t >= LOOP - 1.4) { const tx = 'FOLLOW → A NEW MACHINE EVERY DAY'; g2.save(); g2.font = '44px Anton'; const w = g2.measureText(tx).width + 44; S.rrect(g2, S.CX - w / 2, 1380 - 34, w, 68, 16); g2.fillStyle = 'rgba(12,14,20,0.86)'; g2.fill(); g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.stroke(); g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(tx, S.CX, 1382); g2.restore(); }
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
