@@ -52,5 +52,19 @@
   "https://food52.com/story/17913-how-to-hang-pendant-bulbs-and-more-from-your-ceiling",
   "https://www.jlconline.com/wp-content/uploads/sites/4/1991/hollow-wall-fasteners-tcm96-1150542.pdf",
   "https://www.hunker.com/12119794/how-to-install-toggle-bolts"
- ]
+ ],
+ "qualityAudit": {
+  "technical": "PASS: 1080x1920 H.264 High yuv420p 30 fps, AAC 48 kHz stereo, 22.5 s, first/last frame not black (luma 48/77)",
+  "mechanism": "PASS: kin.py asserts (folded wings 11.8 mm in a 16 mm hole, wings never in the board, open only after clearing the board, rosette never above the ceiling, trunnion fixed after seating, tip web clears the bolt)",
+  "facts": "PASS: every claim sourced (DEWALT tech page, NYT Home Clinic 1983, HGTV, JLC; Food52 + Hunker supporting)",
+  "text": "PASS: US English, pyspellchecker flags only brand names / units / hashtags / handle (dewalt, hgtv, jlc, mm, diy, tech); safe zones checked on the 0.5 s frame; hook 110 px, labels >= 46 px",
+  "audio": "PASS: -15.1 LUFS, -3.0 dBTP, 4 kHz high-pass 20.5 dB below the mix; low thumps only, low-passed bed",
+  "look": "PASS: 6 stills + 0.5 s safe-zone frame checked, no glitches/clipping/black frames/cut-off text",
+  "clarity": "PASS (fresh reviewer, frames 2 fps + VO only, v1): correct 2-sentence explanation, 14-year-old: yes (mostly)"
+ },
+ "visualScore": "v1 4.5/10 (stills 4,5,4,5,5,4) -> 5 band of rule B: one fix pass (v2), no re-score",
+ "media": {
+  "video": "media/p110/toggle_reel_v2.mp4",
+  "cover": "media/p110/toggle_cover_v2.jpg"
+ }
 }
