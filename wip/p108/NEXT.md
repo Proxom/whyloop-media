@@ -7,3 +7,8 @@ kin.py: gate angle from a contact simulation (the rope pushes it open only as fa
 Rebuild: python3 kin.py; <venv>/python vo.py <ttsdir> vo; <venv>/python audio.py; bash master_p108.sh vo_stem.wav bed_stem.wav mix.wav 4 -5 -15; <venv>/python mkpost.py
 Render: python3 -m http.server 8765 (repo root); node tools/render/render.js wip/p108/scene.html <frames> 30 1 0 675 0.75 0 0 1 1080 1920 1 (~0.56 s/frame, ~6.5 min); tools/render/encode.sh <frames> wip/p108/mix.wav media/p108/carabiner_reel_v1.mp4 22.5 30; cover = 1.0 s frame.
 TTS: kokoro-onnx venv + model files from github.com/thewh1teagle/kokoro-onnx releases model-files-v1.0 (kokoro-v1.0.int8.onnx, voices-v1.0.bin).
+## v1 -> fresh review (9 Dec 10:31): clarity NO (14yo NO), visual 4 -> NOT scheduled (rule B: 4 or lower = concept wrong, pick a simpler topic). Replaced by p109 hole punch.
+Reviewer: the rope runs along z (out of the carabiner plane), so in perspective it reads as passing through the closed gate; the rope slipping past the gate tip (7.5-8.0 s) is not readable;
+step 3 shows no motion (the gate does not move, the rope hides the gate-nose contact); the nose lip is tiny and unlabelled; the spring bubble is too small; rope looks like a corrugated hose; nose/hinge blocks look toy-like; gate turns glassy while glowing.
+If ever retried: a flat 2D-readable concept (rope seen end-on as a circle, or a sling in the carabiner plane), a big labelled nose hook/keylock, and a visible outward push stopped by the nose.
+Media: wip/p108/carabiner_reel_v1.mp4 + carabiner_cover_v1.jpg kept only as a reference (not scheduled).

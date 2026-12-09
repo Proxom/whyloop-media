@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p109 desk hole punch "HOW DOES IT CUT / A PERFECT CIRCLE?" (group E, track A). Built from kit/kit.js. Units mm. Side section through the pin axis (x 0), y up.
+// kin.json rows: [t, yb (pin bottom), phi_deg (lever), chad bottom y, housing alpha]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T;
+const st = K.makeKit({ fov: 30, bg: 0x2a2622, envIntensity: 1.1, near: 2, far: 20000 });
+const { scene, camera } = st;
+const M = K.materials();
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const D2R = Math.PI / 180;
+const hatch = (base, line) => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 64, 64); g.strokeStyle = line; g.lineWidth = 6;
+  for (let i = -64; i < 128; i += 20) { g.beginPath(); g.moveTo(i, 64); g.lineTo(i + 64, 0); g.stroke(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.15, 0.15); return t; };
+M.sec = phys({ color: 0xffffff, map: hatch('#c92a20', 'rgba(80,8,4,0.5)'), roughness: 0.5 });
+M.body = phys({ color: 0x3a6ea8, metalness: 0.35, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.15, transparent: true, opacity: 1 });
+M.frameS = phys({ color: 0x9aa0a8, metalness: 1, roughness: 0.38, envMapIntensity: 1.2 });
+M.pinS = phys({ color: 0xe2e6ea, metalness: 1, roughness: 0.18, envMapIntensity: 1.4 });
+M.tray = phys({ color: 0x23262b, roughness: 0.45, clearcoat: 0.2 });
+M.paper = phys({ color: 0xf7f6f1, roughness: 0.85 });
+M.chad = phys({ color: 0xfff3a8, roughness: 0.8, emissive: 0x221c00 });
+M.grip = phys({ color: 0x1c1e22, roughness: 0.55, bumpMap: K.grainTex(4, 22), bumpScale: 0.2 });
+const add = (m, p = scene) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+S.bench(scene, 0, 'y', 3000, 3);
+scene.background = new THREE.Color(0x2a2622);
+// ---------- half-section parts (z <= 0), red hatched cut face at z = 0 ----------
+const W = 14;
+function half(x0, y0, x1, y1, mat, w = W) { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, w); const m = add(new THREE.Mesh(g, [mat, mat, mat, mat, M.sec, mat])); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, -w / 2); return m; }
+function groove(r, y0, y1, mat) { const g = new THREE.CylinderGeometry(r, r, y1 - y0, 40, 1, true, Math.PI / 2, Math.PI); const m = add(new THREE.Mesh(g, (() => { const c = mat.clone(); c.side = THREE.DoubleSide; return c; })())); m.position.set(0, (y0 + y1) / 2, 0); return m; }
+function plate(R, r, mat) { const [x0, y0, x1, y1] = R; half(x0, y0, -r, y1, mat); half(r, y0, x1, y1, mat); groove(r, y0, y1, mat); }
+half(-72, 0, -60, 58, M.frameS);                // back wall
+plate(G.DIE, G.RD, M.frameS);                   // die plate (hole plate)
+plate(G.GUIDE, G.RGH, M.frameS);                // guide plate (top of the paper slot)
+plate(G.BUSH, G.RB, M.frameS);                  // bushing bridge
+half(-60, 0, 25, 1, M.tray, 30); half(24, 1, 25, 10, M.tray, 30);   // chad tray
+// pile of old chads in the tray
+{ let s = 5; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) { const x = -52 + rnd() * 70; if (Math.abs(x) < 6) continue; const c = add(new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 1, 28), M.paper)); c.position.set(x, 1.5 + rnd() * 1.6, -13 + rnd() * 12); c.rotation.set((rnd() - 0.5) * 0.5, rnd() * 3, (rnd() - 0.5) * 0.5); } }
+// ---------- outer housing (fades away for the section view) ----------
+const HOUSE = new THREE.Group(); scene.add(HOUSE);
+{ const b = add(new THREE.Mesh(new K.RBox(100, 38, 40, 4, 4), M.body), HOUSE); b.position.set(-23, 19, 0);
+  const tw = add(new THREE.Mesh(new K.RBox(20, 6, 24, 3, 2.5), M.body), HOUSE); tw.position.set(0, 38, 0); }
+// ---------- paper (full sheet with the hole + half sheet for the section) ----------
+function sheet(halfOnly) { const [x0, x1] = G.PAPER_X; const sh = new THREE.Shape();
+  if (!halfOnly) { sh.moveTo(x0, -40); sh.lineTo(x1, -40); sh.lineTo(x1, 40); sh.lineTo(x0, 40); sh.closePath(); const h = new THREE.Path(); h.absarc(0, 0, G.RP, 0, Math.PI * 2, true); sh.holes.push(h); }
+  else { sh.moveTo(x0, -40); sh.lineTo(x1, -40); sh.lineTo(x1, 0); sh.lineTo(G.RP, 0); sh.absarc(0, 0, G.RP, 0, -Math.PI, true); sh.lineTo(x0, 0); sh.closePath(); }
+  const g = new THREE.ExtrudeGeometry(sh, { depth: G.PAPER_Y[1] - G.PAPER_Y[0], bevelEnabled: false, curveSegments: 48 }); const m = add(new THREE.Mesh(g, M.paper)); m.rotation.x = Math.PI / 2; m.position.y = G.PAPER_Y[1];
+  m.scale.z = 1; return m; }
+// rotation.x = +90 deg maps shape y -> world z and extrude depth -> world -y: the sheet spans PAPER_Y[1] down to PAPER_Y[0]
+const PAPF = sheet(false), PAPH = sheet(true);
+const CHAD = add(new THREE.Mesh(new THREE.CylinderGeometry(G.RP - 0.002, G.RP - 0.002, 1.0, 48), M.chad));
+// ---------- pin + head + collar + spring ----------
+const PIN = new THREE.Group(); scene.add(PIN);
+{ const p = add(new THREE.Mesh(new THREE.CylinderGeometry(G.RP, G.RP, G.PIN_L, 48), M.pinS), PIN); p.position.y = G.PIN_L / 2;
+  const h = add(new THREE.Mesh(new THREE.CylinderGeometry(G.HEAD_R, G.HEAD_R, G.HEAD_T, 48), M.pinS), PIN); h.position.y = G.PIN_L + G.HEAD_T / 2;
+  const c = add(new THREE.Mesh(new THREE.CylinderGeometry(G.COLLAR_R, G.COLLAR_R, G.COLLAR_T, 48), M.frameS), PIN); c.position.y = G.COLLAR + G.COLLAR_T / 2; }
+const SPR = add(K.spring(M.steel, { R: G.SPR_R, wire: G.SPR_WIRE, turns: G.SPR_TURNS, len: 12 })); SPR.position.y = G.GUIDE[3];
+// ---------- lever ----------
+const LEV = new THREE.Group(); LEV.position.set(G.PIV[0], G.PIV[1], 0); scene.add(LEV);
+{ const L = G.LEV_X[1] - G.LEV_X[0]; const b = add(new THREE.Mesh(new K.RBox(L, G.LEV_T, 20, 3, 2.4), M.body.clone()), LEV); b.material.transparent = false; b.position.set((G.LEV_X[0] + G.LEV_X[1]) / 2 - G.PIV[0], 0, 0);
+  const gr = add(new THREE.Mesh(new K.RBox(36, 9, 22, 4, 4), M.grip), LEV); gr.position.set(G.LEV_X[1] - 18 - G.PIV[0], 1.5, 0);
+  const pv = add(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 24, 24), M.frameS)); pv.rotation.x = Math.PI / 2; pv.position.set(G.PIV[0], G.PIV[1], 0); }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(-15, 25, 0), 120, { key: 2.5, rim: 2.2, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+{ const sun = new THREE.DirectionalLight(0xfff0d8, 1.2); sun.position.set(300, 500, 700); scene.add(sun); scene.add(new THREE.HemisphereLight(0xdce8ff, 0x5a4a3a, 0.5)); }
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (Math.abs(b[3] - a[3]) > 3 || Math.abs(b[1] - a[1]) > 3) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const yb = k[1]; const ha = (t < T.cutIn || t >= T.ans) ? 0 : k[4];
+  PIN.position.y = yb; SPR.setLength(yb + G.COLLAR - G.GUIDE[3]); LEV.rotation.z = -k[2] * D2R; CHAD.position.y = k[3] + 0.5;
+  M.body.opacity = ha; M.body.depthWrite = ha > 0.98; HOUSE.visible = ha > 0.01; PAPF.visible = ha > 0.5; PAPH.visible = ha <= 0.5;
+  K.glow(PIN, (t > T.shearA && t < T.shearB + 0.2) || (t > T.hpA && t < T.hpB) ? 0.4 : 0, 0x2f8cff);
+  K.glow(SPR, (t > T.relA - 0.2 && t < T.relB + 0.3) ? 0.6 : 0, 0xffd21f);
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera ----------
+const ck = (t, p, dist, el, az) => [t, p[0], p[1], p[2], dist, el, az];
+const HOOK = [0, 19, 0], HERO = [-12, 30, 0], CUT = [-1, 31.5, 0], MAC = [0, 12.5, 0];
+const CAMK = [ck(0, HOOK, 143, 4, 8), ck(T.cutIn - 0.01, HOOK, 143, 4, 8), ck(T.cutIn, HERO, 240, 16, 34), ck(T.fadeA, HERO, 240, 16, 34), ck(T.fadeB + 0.1, CUT, 238, 4, 6),
+  ck(T.pressB, CUT, 238, 4, 6), ck(T.shearA - 0.2, MAC, 92, 3, 6), ck(T.fallB + 0.3, MAC, 92, 3, 6), ck(T.s3 + 0.5, CUT, 238, 4, 6), ck(LOOP, CUT, 238, 4, 6)];
+// orbitCam interpolates between keys; a jump cut needs two keys 0.01 s apart (cutIn)
+// ---------- overlay ----------
+const sc = (x, y, z = 0) => S.toScreen(camera, V(x, y, z));
+const levPt = (x, y) => { const ph = -(KK ? KK[2] : 0) * D2R; const dx = x - G.PIV[0], dy = y - G.PIV[1]; return sc(G.PIV[0] + dx * Math.cos(ph) - dy * Math.sin(ph), G.PIV[1] + dx * Math.sin(ph) + dy * Math.cos(ph), 0); };
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 60, r1 = 100) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 9; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function edgeMark(g2, a, x, y, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 4; g2.beginPath(); g2.arc(x, y, 13, 0, 7); g2.fill(); g2.stroke(); g2.restore(); }
+function pressArrow(g2, a) { if (a <= 0) return; const [x, y] = levPt(22, G.PIV[1] + 3); arrowC(g2, a, x, y - 100, x, y - 12, 28, '#ffffff'); }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const yb = k[1];
+  K.TXT.flash(g2, 0.55 * Math.max(0, 1 - Math.abs(t - T.cutIn) / 0.09)); K.TXT.flash(g2, 0.45 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DOES IT CUT', 'A PERFECT CIRCLE?', 96); const [cx, cy] = sc(0, 13.5, 0); K.TXT.circle(g2, t < T.hpB ? 1 : 0, cx, cy, 60, [230, 160]);
+    burst(g2, Math.max(0, 1 - Math.abs(t - T.snipH - 0.08) / 0.3), cx, cy); pressArrow(g2, hard(t, 0.05, T.hpB)); }
+  if (s1) { pressArrow(g2, hard(t, T.pressA - 0.3, T.pressB));
+    S.tag(g2, hard(t, T.fadeB, T.s2), 'HANDLE', ...levPt(14, G.PIV[1] - 3), 40, 110, 52, '#ffffff');
+    S.tag(g2, hard(t, T.fadeB + 0.3, T.s2), 'STEEL PIN', ...sc(-G.RP, yb + 26, 0), -150, -60, 52, '#9cc7ff');
+    S.tag(g2, hard(t, T.fadeB + 0.6, T.s2), 'SPRING', ...sc(-G.SPR_R, G.GUIDE[3] + 4, 0), -170, 40, 50, '#ffffff');
+    S.tag(g2, hard(t, T.fadeB + 0.9, T.s2), 'PAPER', ...sc(45, 13.5, 0), 20, -150, 52, '#ffffff');
+    S.tag(g2, hard(t, T.fadeB + 1.2, T.s2), 'HOLE PLATE', ...sc(22, 11.5, 0), 10, 150, 52, '#ffd21f'); }
+  if (s2) { pressArrow(g2, hard(t, T.shearA - 0.3, T.shearB) * 0);
+    const cut = t >= T.shearA && t < T.shearB + 0.4; const ea = cut ? 1 : 0;
+    for (const sg of [-1, 1]) { const [px, py] = sc(sg * G.RP, yb, 0); edgeMark(g2, ea, px, py, '#5fb4ff'); const [dx, dy] = sc(sg * G.RD, G.DIE[3], 0); edgeMark(g2, ea, dx, dy, '#ffd21f'); }
+    S.tag(g2, hard(t, T.shearA + 0.2, T.s3), 'PIN EDGE', ...sc(-G.RP, Math.max(yb, G.DIE[3] + 0.2), 0), -150, -170, 50, '#5fb4ff');
+    S.tag(g2, hard(t, T.shearA + 0.8, T.s3), 'HOLE EDGE', ...sc(G.RD, G.DIE[3], 0), 120, 150, 50, '#ffd21f');
+    S.tag(g2, hard(t, T.s2 + 0.6, T.shearB), 'GAP: A TINY BIT WIDER', ...sc(G.RD, G.DIE[1] + 1.5, 0), 140, -40, 46, '#ffffff');
+    const [bx, by] = sc(0, G.PAPER_Y[0], 0); burst(g2, Math.max(0, 1 - Math.abs(t - T.snip - 0.12) / 0.45), bx, by, 120, 175);
+    if (t >= T.snip && t < T.snip + 1.6) { g2.save(); S.outlined(g2, 'SNIP!', S.CX, 1290, 110, '#ffd21f'); g2.restore(); }
+    S.tag(g2, hard(t, T.fallA, T.s3), 'THE CIRCLE FALLS OUT', ...sc(0, Math.max(k[3] + 0.5, 2), 3), -60, 200, 50, '#fff3a8'); }
+  if (s3) { const [sx, sy] = sc(G.SPR_R + 0.8, G.GUIDE[3] + 6, 0); arrowC(g2, hard(t, T.relA - 0.2, T.relB + 0.3), sx + 70, sy + 40, sx + 70, sy - 150, 26, '#ffd21f');
+    S.tag(g2, hard(t, T.relA - 0.2, T.ans), 'SPRING PUSHES IT UP', sx, sy, 130, 120, 50, '#ffd21f');
+    S.tag(g2, hard(t, T.relB, T.ans), 'CLEAN ROUND HOLE', ...sc(G.RP + 0.5, G.PAPER_Y[1], 0), 120, -210, 50, '#ffffff'); }
+  K.TXT.step(g2, s1, 1, 'PRESS: A STEEL PIN GOES DOWN', 56);
+  K.TXT.step(g2, s2, 2, 'TWO EDGES SLIDE PAST: SNIP', 58);
+  K.TXT.step(g2, s3, 3, 'LET GO: A SPRING LIFTS IT', 60);
+  if (t >= T.ans) { const y = 465; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.75)'; S.rrect(g2, 75, y - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'TWO EDGES SLIDE PAST', S.CX, y - 10, 66, '#ffffff'); S.outlined(g2, 'LIKE ROUND SCISSORS', S.CX, y + 85, 72, '#ffd21f'); g2.restore(); }
+  if (t >= LOOP - 1.4) { const tx = 'FOLLOW → A NEW MACHINE EVERY DAY'; g2.save(); g2.font = '44px Anton'; const w = g2.measureText(tx).width + 44; S.rrect(g2, S.CX - w / 2, 1380 - 34, w, 68, 16); g2.fillStyle = 'rgba(12,14,20,0.86)'; g2.fill(); g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.stroke(); g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(tx, S.CX, 1382); g2.restore(); }
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
