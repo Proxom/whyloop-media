@@ -1,0 +1,8 @@
+# p112 utility knife slide lock "WHAT LOCKS / THE BLADE?" - track A (Kokoro af_heart) - group E - slot 12 Dec 2026 17:00 (run ig-kind-gates-szqsrk-1010-10dec)
+topic key: utility knife (box cutter, snap-off cutter, retractable blade knife, slider detent in notches) - not in learnings/topics-used.md (checked 98 rows incl. not-published + in-progress).
+Principle: a spring pushes a tooth on the slider lock up into one of a row of notches in the handle; pressing the button pulls it out so the blade holder can slide; letting go snaps it into the next notch; the notch wall reacts any push on the blade.
+Numbers (model): notch pitch 8 mm, notch 6 mm wide x 3 mm deep, tooth 5 mm, press 3.6 mm (tooth clears the rack by 0.9 mm), blade out 6 -> 22 mm.
+kin.py asserts: tooth inside a notch whenever it reaches the rack (never in the wall), never hits the notch bottom, button never hits the handle, spring never solid, stem stays in the top slot, holder never hits the nose, the blade slides only while the button is pressed far enough.
+Look (from the p111 review): the knife lies flat on cardboard (ground + shadows), camera from above, the top half is cut away with red cut faces (no see-through fade), dark notch rack so the notches read as a comb.
+Rebuild: <venv>/python vo.py <ttsdir> vo; python3 kin.py; <venv>/python audio.py; bash master_p112.sh vo_stem.wav bed_stem.wav mix.wav 4 -5 -15; <venv>/python mkpost.py
+Render: node tools/render/render.js wip/p112/scene.html <frames> 30 1 0 672 0.75 0 0 1 1080 1920 1 (~0.6 s/frame, ~7 min); encode.sh <frames> wip/p112/mix.wav media/p112/knife_reel.mp4 22.4 30; cover = 1.0 s frame.

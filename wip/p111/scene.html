@@ -1,0 +1,183 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p111 caulk gun drive plate "WHY ONLY / FORWARD?" (group E, track A). Built from kit/kit.js. Units mm. Rod axis = x (forward +x), section plane z = 0.
+// kin.json rows: [t, xr, xc, th_deg, phi_deg, bth_deg, cut, shot]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, TP = G.TP, D2R = Math.PI / 180;
+const st = K.makeKit({ fov: 30, bg: 0x1b1c21, envIntensity: 1.15, near: 2, far: 20000 });
+const { scene, camera } = st;
+const M = K.materials();
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+M.frame = phys({ color: 0x2a5cc4, metalness: 0.25, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide });
+M.frameNear = phys({ color: 0x2a5cc4, metalness: 0.25, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide, transparent: true, opacity: 1 });
+M.farWall = phys({ color: 0x223a6e, metalness: 0.25, roughness: 0.5, clearcoat: 0.5, clearcoatRoughness: 0.3, side: THREE.DoubleSide });
+M.inner = phys({ color: 0x31384a, metalness: 0.3, roughness: 0.6, side: THREE.DoubleSide });
+M.trig = phys({ color: 0x1f4aa6, metalness: 0.25, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2 });
+M.zinc = phys({ color: 0xd2d7dd, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
+M.rod = phys({ color: 0xdfe3e8, metalness: 1, roughness: 0.2, envMapIntensity: 1.35 });
+M.grip = phys({ color: 0x1a1a1c, metalness: 0, roughness: 0.8, bumpMap: K.grainTex(5, 20), bumpScale: 0.4, transparent: true, opacity: 1 });
+M.gripB = phys({ color: 0x1a1a1c, metalness: 0, roughness: 0.8, bumpMap: K.grainTex(5, 20), bumpScale: 0.4 });
+M.tubeW = phys({ color: 0xf2f0ea, roughness: 0.45, clearcoat: 0.3 });
+M.nozzle = phys({ color: 0xf4f2ec, roughness: 0.3, transparent: true, opacity: 0.92 });
+M.caulk = phys({ color: 0xffffff, roughness: 0.25, clearcoat: 0.6 });
+const label = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, 512, 128);
+  g.fillStyle = '#1f8a86'; g.fillRect(70, 0, 330, 128); g.fillStyle = '#f6c544'; g.fillRect(70, 52, 330, 10); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(110, 76, 220, 8); g.fillRect(110, 92, 150, 8);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+M.label = phys({ map: label, roughness: 0.4, clearcoat: 0.4 });
+// section: keep z <= 0 when SECT.constant = 0; constant 1e4 = no clipping
+const SECT = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+const capMat = new THREE.MeshBasicMaterial({ color: 0xc8241c, side: THREE.BackSide, clippingPlanes: [SECT] });
+const CAPS = [];
+const sectioned = (mat) => { const m = mat.clone(); m.clippingPlanes = [SECT]; m.side = THREE.FrontSide; return m; };
+function glowX(obj, a, color) { obj.traverse(o => { if (!o.isMesh || o.userData.cap) return; if (!o.userData.base) { o.userData.base = o.material; o.material = o.material.clone(); }
+  const b = o.userData.base; o.material.emissive = new THREE.Color(color).multiplyScalar(0.55 * a); o.material.emissiveIntensity = 1; if (b.color) o.material.color.copy(b.color).lerp(new THREE.Color(color), 0.35 * a); }); }
+const add = (m, p = scene) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const addCut = (geo, mat, p) => { const a = add(new THREE.Mesh(geo, sectioned(mat)), p); const b = new THREE.Mesh(geo, capMat); b.userData.cap = true; p.add(b); CAPS.push(b); return a; };
+// ---------------- cradle + tube ----------------
+{ const cr = add(new THREE.Mesh(new THREE.CylinderGeometry(26.5, 26.5, 222, 64, 1, true, -0.35, Math.PI + 0.7), M.frame)); cr.rotation.z = -Math.PI / 2; cr.position.x = 111 + 3;
+  const ring = (x, holeR, slot) => { const sh = new THREE.Shape(); sh.absarc(0, 0, 27.5, 0, Math.PI * 2, false); const h = new THREE.Path();
+      if (slot) { h.moveTo(-8, 30); h.lineTo(-8, 0); h.absarc(0, 0, 8, Math.PI, 0, true); h.lineTo(8, 30); h.lineTo(-8, 30); } else h.absarc(0, 0, holeR, 0, Math.PI * 2, true); sh.holes.push(h);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 48 }); const m = add(new THREE.Mesh(g, M.frame)); m.rotation.y = Math.PI / 2; m.position.x = x; return m; };
+  ring(0, 5.6, false); ring(222, 0, true);
+  const tb = add(new THREE.Mesh(new THREE.CylinderGeometry(G.TUBE_R, G.TUBE_R, G.TUBE_X1 - G.TUBE_X0 - 40, 64), M.tubeW)); tb.rotation.z = -Math.PI / 2; tb.position.x = G.TUBE_X0 + 20 + (G.TUBE_X1 - G.TUBE_X0 - 40) / 2;
+  const lb = add(new THREE.Mesh(new THREE.CylinderGeometry(G.TUBE_R + 0.15, G.TUBE_R + 0.15, 130, 64, 1, true), M.label)); lb.rotation.z = -Math.PI / 2; lb.rotation.x = 0.4; lb.position.x = 105;
+  for (const [x0, x1] of [[G.TUBE_X0, G.TUBE_X0 + 20], [G.TUBE_X1 - 20, G.TUBE_X1]]) { const e = add(new THREE.Mesh(new THREE.CylinderGeometry(G.TUBE_R, G.TUBE_R, x1 - x0, 64), M.tubeW)); e.rotation.z = -Math.PI / 2; e.position.x = (x0 + x1) / 2; }
+  const noz = add(new THREE.Mesh(new THREE.LatheGeometry([[0.01, 0], [G.TUBE_R, 0], [G.TUBE_R - 2, 5], [9, 9], [8, 14], [7, 18], [1.8, 74], [0.01, 75]].map(([r, y]) => new THREE.Vector2(r, y)), 48), M.nozzle));
+  noz.rotation.z = -Math.PI / 2; noz.position.x = G.TUBE_X1;
+  const bead = add(new THREE.Mesh(new THREE.CapsuleGeometry(2.2, 6, 6, 16), M.caulk)); bead.rotation.z = -Math.PI / 2 - 0.5; bead.position.set(G.TUBE_X1 + 77, -2.5, 0); }
+// ---------------- head + handle channel ----------------
+const SIDE = (() => { const sh = new THREE.Shape(); sh.moveTo(-50, 21.5); sh.lineTo(1, 21.5); sh.lineTo(1, -18); sh.quadraticCurveTo(1, -30, -11, -30); sh.lineTo(G.HF[0][0], G.HF[0][1]);
+  sh.lineTo(G.HF[1][0], G.HF[1][1]); sh.quadraticCurveTo(G.HF[1][0] - 2, G.HF[1][1] - 8, G.HF[1][0] - 10, G.HF[1][1] - 8); sh.lineTo(G.HR[1][0] + 2, G.HR[1][1] - 8);
+  sh.quadraticCurveTo(G.HR[1][0] - 2, G.HR[1][1] - 6, G.HR[1][0], G.HR[1][1]); sh.lineTo(-50, -30); sh.closePath(); return sh; })();
+const NEAR = [];
+for (const s of [-1, 1]) { const g = new THREE.ExtrudeGeometry(SIDE, { depth: 1.5, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelSegments: 1, curveSegments: 24 });
+  const m = add(new THREE.Mesh(g, s > 0 ? M.frameNear : M.farWall)); m.position.z = s > 0 ? 14.5 : -16; if (s > 0) NEAR.push(m); }
+{ const top = add(new THREE.Mesh(new K.RBox(51, 1.8, 33, 2, 0.6), M.frame)); top.position.set(-24.5, 21.5, 0);
+  const rw = (() => { const sh = new THREE.Shape(); sh.moveTo(-16, -30); sh.lineTo(16, -30); sh.lineTo(16, 22); sh.lineTo(-16, 22); sh.closePath(); const h = new THREE.Path(); h.absarc(0, 0, 6.5, 0, Math.PI * 2, true); sh.holes.push(h);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: false, curveSegments: 40 }); const m = add(new THREE.Mesh(g, M.frame)); m.rotation.y = Math.PI / 2; m.position.x = -50; return m; })();
+  // handle web (rear edge) + bottom
+  const a = G.HR[0], b = G.HR[1]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const web = add(new THREE.Mesh(new K.RBox(2.2, L, 33, 2, 0.6), M.inner)); web.position.set((a[0] + b[0]) / 2 - 1, (a[1] + b[1]) / 2, 0); web.rotation.z = Math.atan2(b[0] - a[0], -(b[1] - a[1])) * -1 + 0;
+  web.rotation.z = -Math.atan2(a[0] - b[0], a[1] - b[1]);
+  const pin = add(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 35, 20), M.zinc)); pin.rotation.x = Math.PI / 2; pin.position.set(G.P[0], G.P[1], 0);
+  // rubber grip overmold on the lower handle, both sides
+  const gs = new THREE.Shape(); const lerp = (p, q, u) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; const f0 = lerp(G.HF[0], G.HF[1], 0.35), r0 = lerp(G.HR[0], G.HR[1], 0.33);
+  gs.moveTo(f0[0] + 1, f0[1]); gs.lineTo(G.HF[1][0] + 1, G.HF[1][1] - 2); gs.quadraticCurveTo(G.HF[1][0] - 2, G.HF[1][1] - 10, G.HF[1][0] - 12, G.HF[1][1] - 10); gs.lineTo(G.HR[1][0], G.HR[1][1] - 9); gs.lineTo(r0[0] - 1, r0[1]); gs.closePath();
+  for (const s of [-1, 1]) { const g = new THREE.ExtrudeGeometry(gs, { depth: 3, bevelEnabled: true, bevelThickness: 1.2, bevelSize: 1.2, bevelSegments: 3 }); const m = add(new THREE.Mesh(g, s > 0 ? M.grip : M.gripB)); m.position.z = s > 0 ? 16.3 : -19.3; if (s > 0) NEAR.push(m); } }
+// ---------------- rod (moves with xr) ----------------
+const ROD = new THREE.Group(); scene.add(ROD);
+{ const pts = [V(6, 0), V(-150, 0), V(-158, 0.5), V(-164, 6), V(-165, 16), V(-160, 24), V(-152, 26)]; const cv = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.2);
+  const straight = add(new THREE.Mesh(new THREE.CylinderGeometry(G.DR / 2, G.DR / 2, 156, 40), M.rod), ROD); straight.rotation.z = Math.PI / 2; straight.position.x = 6 - 78;
+  const bend = add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-149, 0), V(-158, 0.6), V(-164, 6), V(-165, 16), V(-160, 24), V(-151, 26)], false, 'centripetal'), 60, G.DR / 2, 20), M.rod), ROD);
+  const cap = add(new THREE.Mesh(new THREE.SphereGeometry(G.DR / 2, 20, 12), M.rod), ROD); cap.position.set(-151, 26, 0);
+  const pl = add(new THREE.Mesh(new THREE.CylinderGeometry(21, 21, 3, 48), M.zinc), ROD); pl.rotation.z = Math.PI / 2; pl.position.x = 5; }
+// ---------------- plates ----------------
+function plateGeo(up, down, half, tab) { const sh = new THREE.Shape(); const W = 13, R = G.DH / 2;
+  sh.moveTo(-W, down); sh.lineTo(W, down); sh.lineTo(W, up - 2); sh.quadraticCurveTo(W, up, W - 2, up); sh.lineTo(-W + 2, up); sh.quadraticCurveTo(-W, up, -W, up - 2); sh.closePath();
+  const h = new THREE.Path(); h.absarc(0, 0, R, 0, Math.PI * 2, true); sh.holes.push(h);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: TP, bevelEnabled: false, curveSegments: 48 }); g.translate(0, 0, -TP / 2); g.rotateY(Math.PI / 2); return g; }
+const DPL = new THREE.Group(); scene.add(DPL); addCut(plateGeo(G.PU, G.PD), M.zinc, DPL);
+const BPL = new THREE.Group(); scene.add(BPL); addCut(plateGeo(G.BU, G.BD), M.zinc, BPL);
+{ const tab = add(new THREE.Mesh(new K.RBox(TP + 2, 9, 26, 2, 1.2), M.trig), BPL); tab.userData.cap = true; tab.position.set(0, G.BD + 2, 0); }   // thumb pad on the back plate
+// ---------------- springs (sheared so the end sits on a tipped plate face) ----------------
+function mkSpring(R, wire, turns) { const sp = K.spring(sectioned(M.steel), { R, wire, turns, len: 20 }); const cap = new THREE.Mesh(sp.geometry, capMat); cap.userData.cap = true; sp.add(cap); CAPS.push(cap); add(sp); sp.rotation.z = -Math.PI / 2; return { sp, cap }; }
+const SP1 = mkSpring(G.SPR_R, G.SPR_W, 5), SP2 = mkSpring(G.BSPR_R, G.BSPR_W, 5);
+function fitSpring(o, x0, x1, y0, tanTh) { const L = x1 - x0; o.sp.setLength(L); o.cap.geometry = o.sp.geometry; o.sp.position.set(x0, y0, 0);
+  const p = o.sp.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const lx = p.getX(i), ly = p.getY(i); p.setY(i, ly + (lx * tanTh) * (1 - ly / L)); } p.needsUpdate = true; o.sp.geometry.computeVertexNormals(); }
+// ---------------- trigger ----------------
+const TRIG = new THREE.Group(); scene.add(TRIG); TRIG.position.set(G.P[0], G.P[1], 0);
+{ const n = [G.NUB0[0] - G.P[0], G.NUB0[1] - G.P[1]], L = G.TRIG_L, w = G.TRIG_W / 2; const sh = new THREE.Shape();
+  sh.moveTo(n[0] - 2.4, n[1] - 1); sh.lineTo(-6, 2); sh.quadraticCurveTo(-8, -8, -5, -16); sh.quadraticCurveTo(L[0] - w - 10, (L[1] - 16) / 2, L[0] - w, L[1]); sh.quadraticCurveTo(L[0], L[1] - 7, L[0] + w, L[1]);
+  sh.quadraticCurveTo(L[0] + w - 6, L[1] / 2, 7, -10); sh.quadraticCurveTo(8, -2, n[0] + 2.6, n[1] - 1); sh.closePath();
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 14, bevelEnabled: true, bevelThickness: 1, bevelSize: 1, bevelSegments: 2, curveSegments: 20 }); g.translate(0, 0, -7); add(new THREE.Mesh(g, M.trig), TRIG);
+  const nub = add(new THREE.Mesh(new THREE.CylinderGeometry(G.RN, G.RN, 14, 24), M.zinc), TRIG); nub.rotation.x = Math.PI / 2; nub.position.set(n[0], n[1], 0);
+  const boss = add(new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 16, 28), M.trig), TRIG); boss.rotation.x = Math.PI / 2; }
+S.shadowAll(scene);
+K.backdrop(scene, { floorY: -170, R: 500 });
+const RIG = K.lightRig(scene, V(-30, -20, 0), 160, { key: 2.4, rim: 2.2, fill: 0.7 }); RIG.key.shadow.bias = -0.0004;
+{ const sun = new THREE.DirectionalLight(0xfff0d8, 1.0); sun.position.set(200, 300, 700); scene.add(sun); scene.add(new THREE.HemisphereLight(0xdce8ff, 0x4a3a2a, 0.5)); }
+// ---------------- kinematics ----------------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[7] !== b[7]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const faceX = (xc, th, y, side) => xc + (side * TP / 2 - y * Math.sin(th)) / Math.cos(th);
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, xr, xc, thd, phd, bthd, cut] = k; const th = thd * D2R, bth = bthd * D2R;
+  ROD.position.x = xr; DPL.position.set(xc, 0, 0); DPL.rotation.z = th; BPL.position.set(G.XB, 0, 0); BPL.rotation.z = bth; TRIG.rotation.z = -phd * D2R;
+  fitSpring(SP1, faceX(xc, th, 0, 1), G.WALL, 0, Math.tan(th));
+  fitSpring(SP2, faceX(G.XB, bth, G.YSPR, 1), -50, G.YSPR, Math.tan(bth));
+  M.frameNear.opacity = 1 - cut; M.frameNear.depthWrite = cut < 0.02; M.grip.opacity = 1 - cut; M.grip.depthWrite = cut < 0.02; for (const m of NEAR) m.visible = cut < 0.99;
+  SECT.constant = cut > 0.3 ? 0 : 1e4; for (const c of CAPS) c.visible = cut > 0.3;
+  const bite = (t > T.bars + 3.3 && t < T.s3 + 0.6) || (t < T.cutIn && t > 0.55 && t < 1.4) || (t > T.ans + 0.6 && t < T.ans + 1.5);
+  glowX(DPL, 0, 0xffb21f);
+  glowX(SP1.sp, (t > T.s3 + 1.0 && t < T.s4) ? 0.9 : 0, 0xffd21f);
+  glowX(BPL, (t > T.s4 && t < T.ans) ? 0.35 : 0, 0x3dff7a);
+  K.shoot(st, CAMK, t);
+}
+// ---------------- camera ----------------
+const ck = (t, p, dist, el, az) => [t, p[0], p[1], p[2], dist, el, az];
+const HOOKV = [-24, -16, 0], WIDE = [60, -30, 0], MAC = [-20, -7, 0], MED = [-16, -20, 0], BACK = [-52, -8, 0], ANS = [-28, -31, 0];
+const CAMK = [ck(0, HOOKV, 470, 8, 26), ck(T.cutIn - 0.01, HOOKV, 470, 8, 26), ck(T.cutIn, WIDE, 780, 16, -52), ck(T.fadeA - 0.1, WIDE, 760, 16, -48), ck(T.fadeB + 0.1, MED, 370, 6, 24),
+  ck(T.s1 + 0.3, MAC, 155, 4, 26), ck(T.s2 + 1.2, MAC, 155, 4, 26), ck(T.s2 + 1.7, MED, 370, 6, 24), ck(T.s4 - 0.1, MED, 370, 6, 24), ck(T.s4 + 0.4, BACK, 230, 4, 24), ck(T.ans - 0.1, BACK, 230, 4, 24),
+  ck(T.ans + 0.4, ANS, 560, 6, 24), ck(LOOP, ANS, 560, 6, 24)];
+// ---------------- overlay ----------------
+const sc = (x, y, z = 0) => S.toScreen(camera, V(x, y, z));
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function rings(g2, a, pts, color = '#7dff9a', r = 26) { if (a <= 0) return; for (const [x, y] of pts) { g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#0b2a12'; g2.lineWidth = 13; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = 7; g2.stroke(); g2.restore(); } }
+function vbar(g2, a, x, y0, y1, color, text, side) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round';
+  for (const [w, c] of [[13, '#111'], [7, color]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.beginPath(); g2.moveTo(x, y0); g2.lineTo(x, y1); g2.moveTo(x - 20, y0); g2.lineTo(x + 20, y0); g2.moveTo(x - 20, y1); g2.lineTo(x + 20, y1); g2.stroke(); }
+  g2.restore(); if (text) { const tx = side ? x + side * 34 : x, ty = side ? (y0 + y1) / 2 : Math.max(y0, y1) + 56; g2.save(); g2.globalAlpha = a; g2.font = '54px Anton'; g2.textAlign = side < 0 ? 'right' : side > 0 ? 'left' : 'center'; g2.textBaseline = 'middle'; g2.lineWidth = 9; g2.strokeStyle = '#000'; g2.strokeText(text, tx, ty); g2.fillStyle = color; g2.fillText(text, tx, ty); g2.restore(); } }
+function contacts(xc, th) { // the two hole edges that touch the rod at the bite (rear-top and front-bottom corners), world xy
+  const c = Math.cos(th), s = Math.sin(th), R = G.DH / 2, h = TP / 2; const P = (n, u) => [xc + n * c - u * s, n * s + u * c]; return [P(-h, R), P(h, -R)]; }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, xr, xc, thd, phd, bthd] = k; const th = thd * D2R, bth = bthd * D2R;
+  K.TXT.flash(g2, 0.55 * Math.max(0, 1 - Math.abs(t - T.cutIn) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'WHY ONLY', 'FORWARD?', 118); const [cx, cy] = sc(xc, -4); K.TXT.circle(g2, t > 0.35 ? 1 : 0, cx, cy, 105, [250, 200]);
+    const [ax, ay] = sc(-10, 0); arrowC(g2, hard(t, 0.6, 1.5), ax + 120, ay - 70, ax + 330, ay - 70, 26, '#ffffff'); }
+  if (s1) { const op = G.DH * Math.cos(th) - TP * Math.sin(th); const [hx, hy0] = sc(xc - TP / 2 - 1, op / 2), [, hy1] = sc(xc - TP / 2 - 1, -op / 2);
+    const [rx, ry0] = sc(xc + 12, G.DR / 2), [, ry1] = sc(xc + 12, -G.DR / 2); const ba = hard(t, T.bars, T.s2);
+    vbar(g2, ba, Math.max(hx - 120, 200), hy0, hy1, op > G.DR + 0.05 ? '#ffd21f' : '#7dff9a', 'HOLE ' + op.toFixed(1) + ' MM', 0);
+    vbar(g2, ba, Math.min(rx + 110, 850), ry0, ry1, '#ffffff', 'ROD 8 MM', 0);
+    S.tag(g2, hard(t, T.s1 + 0.3, T.bars), 'PLATE', ...sc(xc, 12), 120, -150, 52, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 0.6, T.bars), 'ROD', ...sc(xc + 22, 0), 90, 150, 52, '#ffffff');
+    const ca = t > T.bars + 3.75 ? 0.7 + 0.3 * Math.sin((t - T.bars) * 10) : 0; rings(g2, ca, contacts(xc, th).map(([x, y]) => sc(x, y)));
+    if (t > T.bars + 3.75) S.outlined(g2, 'BITES!', S.CX, 1360, 76, '#7dff9a'); }
+  if (s2) { const [px, py] = sc(xc, 0); rings(g2, 0.9, contacts(xc, th).map(([x, y]) => sc(x, y)), '#7dff9a', 18);
+    const [ax, ay] = sc(-130 + xr, 0); arrowC(g2, hard(t, T.s2 + 1.9, T.s3), ax - 40, ay - 60, ax + 140, ay - 60, 24, '#ffd21f');
+    S.tag(g2, hard(t, T.s2 + 1.9, T.s3), 'TRIGGER', ...K.screenOf(st, TRIG, G.TRIG_L[0] * 0.55, G.TRIG_L[1] * 0.55, 8), 170, 40, 50, '#9cc7ff');
+    if (t > T.s2 + 3.9) S.outlined(g2, 'ROD +8 MM', S.CX, 1360, 70, '#ffd21f'); }
+  if (s3) { S.tag(g2, hard(t, T.s3 + 1.0, T.s4), 'SPRING', ...sc(-10, 6), 120, -160, 54, '#ffd21f');
+    const [px, py] = sc(xc, 18); arrowC(g2, hard(t, T.s3 + 1.9, T.s3 + 3.2), px + 40, py - 40, px - 120, py - 40, 22, '#ffd21f');
+    if (t > T.s3 + 1.9) S.outlined(g2, 'ROD STAYS PUT', S.CX, 1360, 70, '#ffffff'); }
+  if (s4) { S.tag(g2, hard(t, T.s4 + 0.4, T.ans), 'BACK PLATE', ...sc(G.XB - 4, 12), -110, -150, 54, '#7dff9a');
+    const [ax, ay] = sc(-20, 0); const pa = hard(t, T.tug, T.ans); arrowC(g2, pa, ax + 120, ay + 70, ax - 30, ay + 70, 24, '#ffffff');
+    if (pa) S.tag(g2, 1, 'CAULK PUSHES BACK', ax + 60, ay + 70, 40, 110, 46, '#ffffff');
+    const ca = t > T.tug + 0.2 ? 0.7 + 0.3 * Math.sin((t - T.tug) * 10) : 0; const cc = contacts(G.XB, bth); rings(g2, ca, [cc[0], cc[1]].map(([x, y]) => sc(x, y)));
+    if (t > T.tug + 0.2) S.outlined(g2, "IT CAN'T GO BACK", S.CX, 1360, 70, '#7dff9a'); }
+  K.TXT.step(g2, s1, 1, 'SQUEEZE: THE PLATE TIPS', 62);
+  K.TXT.step(g2, s2, 2, 'TIPPED, IT GRABS THE ROD', 62);
+  K.TXT.step(g2, s3, 3, 'LET GO: A SPRING RESETS IT', 60);
+  K.TXT.step(g2, s4, 4, 'A BACK PLATE BLOCKS IT', 62);
+  if (t >= T.ans) { const y = 465; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.75)'; S.rrect(g2, 75, y - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'A TIPPED PLATE BITES', S.CX, y - 10, 70, '#ffffff'); S.outlined(g2, 'ONE WAY ONLY', S.CX, y + 85, 76, '#ffd21f'); g2.restore(); }
+  if (t >= LOOP - 1.4) { const tx = 'FOLLOW → A NEW MACHINE EVERY DAY'; g2.save(); g2.font = '44px Anton'; const w = g2.measureText(tx).width + 44; S.rrect(g2, S.CX - w / 2, 680 - 34, w, 68, 16); g2.fillStyle = 'rgba(12,14,20,0.86)'; g2.fill(); g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.stroke(); g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(tx, S.CX, 682); g2.restore(); }
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "text": "Why does a caulk gun only push forward?",
+  "dur": 2.005
+ },
+ {
+  "i": 1,
+  "text": "The hole in this plate is wider than the rod. Squeeze, and the plate tips.",
+  "dur": 3.947
+ },
+ {
+  "i": 2,
+  "text": "Tipped, the hole is as narrow as the rod, so it bites, and drags the rod forward.",
+  "dur": 4.565
+ },
+ {
+  "i": 3,
+  "text": "Let go, and a spring stands the plate back up, so it slides back alone.",
+  "dur": 3.797
+ },
+ {
+  "i": 4,
+  "text": "A second tipped plate at the back stops the rod from sliding back.",
+  "dur": 3.243
+ },
+ {
+  "i": 5,
+  "text": "A tipped plate bites. So the rod only goes one way.",
+  "dur": 2.88
+ }
+]

@@ -1,0 +1,156 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p112 utility knife slide lock "WHAT LOCKS / THE BLADE?" (group E, track A). Built from kit/kit.js. Units mm.
+// The knife lies flat on cardboard: KNIFE group rotated so knife-local z (thickness) = world up. Section = keep knife-local z <= 0 (world y <= 0): the top half is cut away.
+// kin.json rows: [t, s (holder slide), d (button press), cut, shot]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T;
+const st = K.makeKit({ fov: 30, bg: 0x2a211a, envIntensity: 1.1, near: 2, far: 20000 });
+const { scene, camera } = st;
+const M = K.materials();
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+M.shell = phys({ color: 0xf2bf16, metalness: 0, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.35, bumpMap: K.grainTex(4, 10), bumpScale: 0.08 });
+M.shellIn = phys({ color: 0x3a3b3f, metalness: 0, roughness: 0.7 });
+M.black = phys({ color: 0x202226, metalness: 0, roughness: 0.45, clearcoat: 0.2 });
+M.rubber = phys({ color: 0x18191b, metalness: 0, roughness: 0.85, bumpMap: K.grainTex(6, 20), bumpScale: 0.3 });
+M.holder = phys({ color: 0x9aa1a9, metalness: 1, roughness: 0.38, envMapIntensity: 1.2 });
+M.blade = phys({ color: 0xd9dee3, metalness: 1, roughness: 0.22, envMapIntensity: 1.4, side: THREE.DoubleSide });
+M.edge = phys({ color: 0xf4f7fa, metalness: 1, roughness: 0.08, envMapIntensity: 1.6, side: THREE.DoubleSide });
+M.rack = phys({ color: 0x34373d, metalness: 0.6, roughness: 0.4, envMapIntensity: 1.1 });
+M.lock = phys({ color: 0xe8541c, metalness: 0, roughness: 0.4, clearcoat: 0.3 });
+const card = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#b48a5a'; g.fillRect(0, 0, 1024, 1024);
+  for (let y = 0; y < 1024; y += 16) { g.fillStyle = 'rgba(90,60,30,0.10)'; g.fillRect(0, y, 1024, 7); }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '60,40,20' : '230,200,160'},${Math.random() * 0.08})`; g.fillRect(Math.random() * 1024, Math.random() * 1024, 2 + Math.random() * 10, 1 + Math.random() * 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; return t; })();
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), phys({ map: card, roughness: 0.92, bumpMap: card, bumpScale: 0.5 })); m.rotation.x = -Math.PI / 2; m.position.y = -8.3; m.receiveShadow = true; scene.add(m); }
+// ---------- section helpers (knife-local z <= 0 kept == world y <= 0) ----------
+const SECT = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+const CAPS = [];
+const capMat = new THREE.MeshBasicMaterial({ color: 0xc8241c, side: THREE.BackSide, clippingPlanes: [SECT] });
+const sectioned = (mat) => { const m = mat.clone(); m.clippingPlanes = [SECT]; m.side = THREE.FrontSide; return m; };
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const addCut = (geo, mat, p) => { const a = add(new THREE.Mesh(geo, sectioned(mat)), p); const b = new THREE.Mesh(geo, capMat); b.userData.cap = true; p.add(b); CAPS.push(b); return a; };
+const ext = (sh, z0, z1, bev = 0) => { const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0 - 2 * bev, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 2, curveSegments: 24 }); g.translate(0, 0, z0 + bev); return g; };
+const rect = (x0, y0, x1, y1, r = 0) => { const s = new THREE.Shape(); if (!r) { s.moveTo(x0, y0); s.lineTo(x1, y0); s.lineTo(x1, y1); s.lineTo(x0, y1); s.closePath(); return s; }
+  s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1); s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); return s; };
+const KNIFE = new THREE.Group(); KNIFE.rotation.x = -Math.PI / 2; scene.add(KNIFE);   // local y -> world -z, local z -> world y
+// ---------- handle shell (hollow): side walls, bottom wall, rear, nose, top wall with notches ----------
+const XR = -92, XF = G.NOSE + G.NOSE_T, YB = -13, YT = G.YTOP, W = 8;
+{ const prof = (() => { const s = new THREE.Shape(); s.moveTo(XR + 6, YB); s.lineTo(XF - 10, YB); s.quadraticCurveTo(XF, YB, XF, YB + 6); s.lineTo(XF, YT - 3); s.quadraticCurveTo(XF, YT, XF - 4, YT);
+    s.lineTo(XR + 4, YT); s.quadraticCurveTo(XR, YT, XR, YT - 4); s.lineTo(XR, YB + 6); s.quadraticCurveTo(XR, YB, XR + 6, YB); return s; })();
+  for (const zz of [[-W, -6], [6, W]]) addCut(ext(prof, zz[0], zz[1], 0.4), M.shell, KNIFE);
+  addCut(ext(rect(XR + 2, YB, XF - 2, -10.5), -6, 6), M.shell, KNIFE);                     // bottom wall
+  addCut(ext(rect(XR, YB + 2, XR + 3, YT - 2), -6, 6), M.shell, KNIFE);                     // rear wall
+  // nose wall with a blade slot (y -9.4..9.4)
+  addCut(ext(rect(G.NOSE, -10.5, XF, -9.4), -6, 6), M.shell, KNIFE); addCut(ext(rect(G.NOSE, 9.4, XF, G.YTW), -6, 6), M.shell, KNIFE);
+  // top wall: two side strips with notches on the underside (z 2.5..6), centre fill outside the button slot
+  const top = (() => { const s = new THREE.Shape(); s.moveTo(XR + 2, G.YTW); for (let k = 0; k < G.NK; k++) { const n = G.XN0 + k * G.P; s.lineTo(n - G.NW / 2, G.YTW); s.lineTo(n - G.NW / 2, G.YTW + G.ND); s.lineTo(n + G.NW / 2, G.YTW + G.ND); s.lineTo(n + G.NW / 2, G.YTW); }
+    s.lineTo(XF - 2, G.YTW); s.lineTo(XF - 2, YT); s.lineTo(XR + 2, YT); s.closePath(); return s; })();
+  addCut(ext(top, -6, -2.5), M.rack, KNIFE); addCut(ext(top, 2.5, 6), M.rack, KNIFE);
+  addCut(ext(rect(XR + 2, G.YTW, G.SLOT[0], YT), -2.5, 2.5), M.shell, KNIFE); addCut(ext(rect(G.SLOT[1], G.YTW, XF - 2, YT), -2.5, 2.5), M.shell, KNIFE);
+  const gp = rect(-80, -9, -20, 7, 4); addCut(ext(gp, -9.2, -7.6, 0.5), M.rubber, KNIFE); addCut(ext(gp, 7.6, 9.2, 0.5), M.rubber, KNIFE);
+  for (let i = 0; i < 6; i++) { const r = rect(-76 + i * 9.5, -7, -72 + i * 9.5, 5, 1.5); addCut(ext(r, 8.6, 9.6, 0.3), M.black, KNIFE); }
+  addCut(ext(rect(XF - 9, YB - 0.4, XF + 0.6, -9.4), -8.4, 8.4, 0.4), M.holder, KNIFE); addCut(ext(rect(XF - 9, 9.4, XF + 0.6, YT + 0.4), -8.4, 8.4, 0.4), M.holder, KNIFE);
+  // inner floor tint so the cavity reads as depth
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(XF - XR - 6, 21), M.shellIn); fl.position.set((XF + XR) / 2, 0, -5.95); fl.receiveShadow = true; KNIFE.add(fl); }
+// ---------- holder + blade (slide by s) ----------
+const HOLD = new THREE.Group(); KNIFE.add(HOLD);
+{ const [x0, x1, y0, y1] = G.HOLD; add(new THREE.Mesh(ext(rect(x0, y0, x1, y1, 1), -5.5, 5.5, 0.3), M.holder), HOLD);
+  const bl = new THREE.Shape(); G.BLADE.forEach(([x, y], i) => i ? bl.lineTo(x, y) : bl.moveTo(x, y)); bl.closePath();
+  const b = add(new THREE.Mesh(ext(bl, -0.3, 0.3), M.blade), HOLD);
+  const eg = new THREE.Shape(); eg.moveTo(-30, -9); eg.lineTo(31, -9); eg.lineTo(29.3, -6.6); eg.lineTo(-29, -6.6); eg.closePath(); add(new THREE.Mesh(ext(eg, -0.32, 0.32), M.edge), HOLD);   // bevel strip
+  for (const xx of [-8, 6]) { const nt = add(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.7, 20), M.black), HOLD); nt.rotation.x = Math.PI / 2; nt.position.set(xx, 9, 0); } }
+// ---------- lock piece: body + tooth ridges + stem + button (slides with the holder, pressed down by d) ----------
+const LOCK = new THREE.Group(); HOLD.add(LOCK);
+const TX = G.TOOTH_X, SX = G.TOOTH_X - 7;   // tooth centre / stem + button centre
+{ add(new THREE.Mesh(ext(rect(SX - 6, G.SPR_Y1, TX + 4, G.YTW - 0.6, 0.8), -5, -2.7, 0.3), M.lock), LOCK); add(new THREE.Mesh(ext(rect(SX - 4, G.SPR_Y1, SX + 4, G.YTW - 0.6, 0.6), -2.7, 2), M.lock), LOCK);
+  add(new THREE.Mesh(ext(rect(TX - G.TW / 2, G.YTW - 1, TX + G.TW / 2, G.TTOP, 0.6), -5.5, -2.7, 0.2), M.lock), LOCK);
+  add(new THREE.Mesh(ext(rect(SX - 4, G.YTW - 1, SX + 4, G.BTN_B + 0.5), -2, 2), M.lock), LOCK);
+  const btn = add(new THREE.Mesh(ext(rect(SX - 8, G.BTN_B, SX + 8, G.BTN_B + 4.5, 1.6), -6, 6, 0.8), M.rubber), LOCK);
+  for (let i = -3; i <= 3; i++) { const r = add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.8, 9), M.rubber), LOCK); r.position.set(SX + i * 2, G.BTN_B + 4.6, 0); } }
+// spring between holder top and lock body (sectioned)
+const SPR = K.spring(M.steel, { R: G.SPR_R, wire: G.SPR_W, turns: G.SPR_N, len: 8 }); add(SPR, HOLD); SPR.position.set(TX, G.SPR_Y0, 0);
+SPR.userData.capMesh = { geometry: null };
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(-10, 0, 0), 150, { key: 2.2, rim: 1.6, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+{ const sun = new THREE.DirectionalLight(0xfff0d8, 1.0); sun.position.set(-150, 500, 250); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -160; c.right = c.top = 160; c.near = 10; c.far = 1500; sun.shadow.bias = -0.0005; scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xfff2e0, 0x5a4030, 0.55)); }
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[4] !== b[4]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+function glowX(obj, a, color) { obj.traverse(o => { if (!o.isMesh || o.userData.cap) return; if (!o.userData.base) { o.userData.base = o.material; o.material = o.material.clone(); }
+  const b = o.userData.base; o.material.emissive = new THREE.Color(color).multiplyScalar(0.55 * a); o.material.emissiveIntensity = 1; if (b.color) o.material.color.copy(b.color).lerp(new THREE.Color(color), 0.35 * a); }); }
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, s, d, cut] = k;
+  HOLD.position.x = G.X0 + s; LOCK.position.y = -d;
+  const L = G.SPR_Y1 - d - G.SPR_Y0; SPR.setLength(L); SPR.userData.capMesh.geometry = SPR.geometry;
+  SECT.constant = cut > 0.5 ? 0 : 1e4; for (const c of CAPS) c.visible = cut > 0.5;
+  glowX(SPR, (t > T.s1 + 0.9 && t < T.s2) || (t > T.relA - 0.1 && t < T.relB + 0.6) ? 0.9 : 0, 0xffd21f);
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera (targets in knife-local x, y -> world [x, 0, -y]) ----------
+const ck = (t, p, dist, el, az) => [t, p[0], 0, -p[1], dist, el, az];
+const HOOKV = [-10, 14], WIDE = [-15, 14], MED = [-6, 10], MAC = [-28 + 2 * G.P + G.X0 - 10, 0], ANS = [-4, 16];
+const macX = (s) => [G.X0 + TX + s - 3, 12];
+const CAMK = [ck(0, HOOKV, 215, 74, 0), ck(T.cutIn - 0.01, HOOKV, 215, 74, 0), ck(T.cutIn, WIDE, 420, 40, -24), ck(T.sect - 0.01, WIDE, 380, 46, -18),
+  ck(T.sect, MED, 240, 72, 0), ck(T.s1 + 1.0, MED, 240, 72, 0), ck(T.s1 + 1.6, macX(2 * G.P), 115, 70, 0), ck(T.s2 + 0.6, macX(2 * G.P), 115, 70, 0),
+  ck(T.slideA, MED, 240, 72, 0), ck(T.s3 - 0.1, MED, 240, 72, 0), ck(T.s3 + 0.5, macX(4 * G.P), 115, 70, 0), ck(T.s4 - 0.1, macX(4 * G.P), 115, 70, 0),
+  ck(T.s4 + 0.6, ANS, 255, 70, 0), ck(LOOP, ANS, 240, 72, 0)];
+// ---------- overlay ----------
+const scK = (x, y, z = 0) => K.screenOf(st, KNIFE, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function rings(g2, a, pts, color = '#7dff9a', r = 30) { if (a <= 0) return; for (const [x, y] of pts) { g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#0b2a12'; g2.lineWidth = 14; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = 8; g2.stroke(); g2.restore(); } }
+function burst(g2, a, x, y, r0 = 50, r1 = 85) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+const big = (g2, text, color, y = 1360) => S.outlined(g2, text, S.CX, y, 72, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, s, d] = k; const hx = G.X0 + s;
+  K.TXT.flash(g2, 0.55 * Math.max(0, 1 - Math.abs(t - T.cutIn) / 0.09)); K.TXT.flash(g2, 0.45 * Math.max(0, 1 - Math.abs(t - T.sect) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans);
+  const tooth = scK(hx + TX, G.TTOP - d - 0.6, -4), btn = scK(hx + SX, G.BTN_B + 4 - d, 0);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'WHAT LOCKS', 'THE BLADE?', 118); K.TXT.circle(g2, t > 0.3 ? 1 : 0, tooth[0], tooth[1], 95, [-230, 230]);
+    arrowC(g2, hard(t, 0.45, 1.1), btn[0] - 60, btn[1] - 90, btn[0] + 200, btn[1] - 90, 24, '#ffffff'); burst(g2, Math.max(0, 1 - Math.abs(t - 1.27) / 0.3), tooth[0], tooth[1]); }
+  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s1 + 1.6), 'BLADE', ...scK(hx + 20, -2, 0.4), 60, 170, 52, '#ffffff');
+    S.tag(g2, hard(t, T.s1 + 0.2, T.s1 + 1.6), 'BUTTON', ...btn, -120, -130, 52, '#ffffff');
+    S.tag(g2, hard(t, T.s1 + 1.7, T.s2), 'NOTCHES', ...scK(G.XN0 + 4 * G.P, G.YTW + 1, -4), 120, -170, 54, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 2.0, T.s2), 'TOOTH', ...tooth, -150, -150, 54, '#ff9a5c');
+    S.tag(g2, hard(t, T.s1 + 2.3, T.s2), 'SPRING', ...scK(hx + TX, 2, -2), -160, 170, 54, '#ffd21f');
+    const pa = hard(t, T.s1 + 2.3, T.s2); if (pa) { const [x, y] = scK(hx + TX, 1, -2); arrowC(g2, 1, x + 70, y + 40, x + 70, y - 90, 22, '#ffd21f'); } }
+  if (s2) { const pa = hard(t, T.s2 + 0.1, T.pressB + 0.2); arrowC(g2, pa, btn[0], btn[1] - 190, btn[0], btn[1] - 30, 26, '#ffffff'); if (pa) S.tag(g2, 1, 'PRESS', btn[0], btn[1] - 190, 90, -40, 52, '#ffffff');
+    if (t > T.pressB && t < T.slideA + 0.3) big(g2, 'TOOTH OUT: IT CAN SLIDE', '#ffd21f');
+    arrowC(g2, hard(t, T.slideA - 0.2, T.slideB + 0.3), btn[0] - 40, btn[1] - 110, btn[0] + 190, btn[1] - 110, 24, '#ffffff');
+    if (t > T.slideB) big(g2, 'BLADE OUT FURTHER', '#ffffff'); }
+  if (s3) { burst(g2, Math.max(0, 1 - Math.abs(t - T.relB) / 0.35), tooth[0], tooth[1]); if (t > T.relB) { rings(g2, 0.9, [tooth]); big(g2, 'CLICK: LOCKED', '#7dff9a'); }
+    const pa = hard(t, T.relA - 0.4, T.relB + 0.4); if (pa) { const [x, y] = scK(hx + TX, 1, -2); arrowC(g2, 1, x + 70, y + 40, x + 70, y - 90, 22, '#ffd21f'); } }
+  if (s4) { const tip = scK(hx + 31 - 1, -8.5, 0.4); const pa = hard(t, T.tug, T.ans); arrowC(g2, pa, tip[0] + 170, tip[1] + 40, tip[0] + 20, tip[1] + 10, 26, '#ffffff');
+    if (pa) S.tag(g2, 1, 'CUTTING PUSHES BACK', tip[0] + 120, tip[1] + 40, -20, -150, 48, '#ffffff');
+    const wall = scK(G.XN0 + 4 * G.P - G.NW / 2 + 0.6, G.YTW + 0.8, -4); const ca = t > T.tug + 0.2 ? 0.7 + 0.3 * Math.sin((t - T.tug) * 10) : 0; rings(g2, ca, [wall], '#7dff9a', 32);
+    if (t > T.tug + 0.2) { S.tag(g2, 1, 'NOTCH WALL', ...wall, -140, -170, 52, '#7dff9a'); big(g2, "IT CAN'T SLIDE BACK", '#7dff9a'); } }
+  K.TXT.step(g2, s1, 1, 'A SPRING PUSHES A TOOTH UP', 60);
+  K.TXT.step(g2, s2, 2, 'PRESS: THE TOOTH DROPS OUT', 60);
+  K.TXT.step(g2, s3, 3, 'LET GO: IT SNAPS INTO A NOTCH', 56);
+  K.TXT.step(g2, s4, 4, 'THE NOTCH WALL HOLDS IT', 60);
+  if (t >= T.ans) { const y = 465; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.78)'; S.rrect(g2, 75, y - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'A TOOTH IN A NOTCH', S.CX, y - 10, 70, '#ffffff'); S.outlined(g2, "THE BLADE CAN'T MOVE", S.CX, y + 85, 70, '#ffd21f'); g2.restore(); rings(g2, 0.8, [tooth]); }
+  if (t >= LOOP - 1.4) { const tx = 'FOLLOW → A NEW MACHINE EVERY DAY'; g2.save(); g2.font = '44px Anton'; const w = g2.measureText(tx).width + 44; S.rrect(g2, S.CX - w / 2, 1395 - 34, w, 68, 16); g2.fillStyle = 'rgba(12,14,20,0.86)'; g2.fill(); g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.stroke(); g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(tx, S.CX, 1397); g2.restore(); }
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
