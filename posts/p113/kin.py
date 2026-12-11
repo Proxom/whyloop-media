@@ -5,11 +5,11 @@
 import json, math
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
-T = dict(vo0=0.15, cutIn=1.85, side=3.2, s1=3.4, vo1=3.55, s2=7.9, vo2=8.05, sqA=10.0, sqB=11.4, s3=13.4, vo3=13.55, relA=14.3, relB=14.45, s4=16.6, vo4=16.75, fdA=17.2, fdB=18.6, ans=19.9, vo5=20.05)
+T = dict(vo0=0.15, cutIn=1.85, side=2.2, s1=2.3, vo1=2.45, s2=7.9, vo2=8.05, sqA=10.0, sqB=11.4, s3=13.4, vo3=13.55, relA=14.05, relB=14.35, s4=16.6, vo4=16.75, fdA=17.2, fdB=18.6, ans=19.9, vo5=20.05)
 LOOP = 23.8
 starts = [T['vo0'], T['vo1'], T['vo2'], T['vo3'], T['vo4'], T['vo5']]; nxt = [T['cutIn'], T['s2'], T['s3'], T['s4'], T['ans'], LOOP - 0.8]
 for i in range(6): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
-G = dict(C=[10.0, 22.0], TIP=[3.0, 0.0], TS=0.8, RL=1.6, RW=0.65, LE=28.0, ZL=12.0, W=16.0, PAPER=3.0, PMAX=13.0, PSI_MAX=0.0)
+G = dict(C=[10.0, 22.0], TIP=[3.0, 0.0], TS=0.8, RL=1.6, RW=0.65, LE=28.0, ZL=12.0, W=16.0, PAPER=3.0, PMAX=20.0, PSI_MAX=0.0)
 C, TIP = G['C'], G['TIP']
 def rot(p, c, a): x, y = p[0] - c[0], p[1] - c[1]; return (c[0] + x * math.cos(a) - y * math.sin(a), c[1] + x * math.sin(a) + y * math.cos(a))
 # right side (x > 0); the left side mirrors. Opening phi turns the right side about C clockwise seen from +z? tip moves +x when the side turns by -phi (tip below C)

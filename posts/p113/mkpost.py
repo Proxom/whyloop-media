@@ -17,14 +17,14 @@ Wikipedia, Binder clip (a strip of spring steel bent into an isosceles triangle 
 US Patent 1,139,627, Louis E. Baltzley, Paper-binding clip (handles operate as levers with the back or the edges between the back and the sides as fulcrums, to spread the sides against the tension of the metal): https://patents.google.com/patent/US1139627A/en
 US Patent 7,120,969, Binder clip (side panels spring-biased toward one another form the jaws; forcing the handles toward one another opens the jaws; clip body made of spring steel): https://patents.google.com/patent/US7120969B2/en"""
 alt = ("3D animation of a black binder clip on a stack of white paper, with a voiceover. Under the question What keeps it shut? the silver wire handles are squeezed and the clip snaps shut on the paper, "
-       "with a red circle on the jaws. Then a wide view of the paper stack standing on a desk with the clip on top. "
+       "with a red circle on the jaws. Then the view pulls back to the stack of paper with the clip on its top edge, the paper seated deep inside the jaws. "
        "1, the body is a steel spring: labels show the Spring steel body, the Jaws and the Paper, and green arrows show the sides pressing the jaws together. "
        "2, the handles are levers: a label marks the Handle (lever) and a yellow ring marks the Pivot on the back corner; arrows squeeze the handle ends together, labelled Squeeze the handles, and the jaws pry open, labelled Jaws pry open. "
-       "3, let go: it snaps shut. The jaws snap back onto the paper with a burst, green rings mark the jaws, labelled Snap: clamped. "
+       "3, let go: it snaps shut. Arrows show the handles spring back out, labelled Let go, and the jaws snap back onto the paper with a burst, green rings mark the jaws, labelled Snap: clamped. "
        "4, fold the handles: still shut. Arrows fold both handles down along the paper, and the green rings stay on the jaws, labelled Still clamped. "
        "The payoff reads The steel is the spring, handles just open it, a follow line appears and the video loops.")
 on = ['INSIDE IT', 'WHAT KEEPS IT', 'SHUT?', 'THE BODY IS A STEEL SPRING', 'SPRING STEEL BODY', 'JAWS', 'PAPER', 'THE HANDLES ARE LEVERS', 'HANDLE (LEVER)', 'PIVOT', 'SQUEEZE THE HANDLES', 'JAWS PRY OPEN',
-      'LET GO: IT SNAPS SHUT', 'SNAP: CLAMPED', 'FOLD THE HANDLES: STILL SHUT', 'STILL CLAMPED', 'THE STEEL IS THE SPRING', 'HANDLES JUST OPEN IT', 'FOLLOW → A NEW MACHINE EVERY DAY']
+      'LET GO: IT SNAPS SHUT', 'LET GO', 'SNAP: CLAMPED', 'FOLD THE HANDLES: STILL SHUT', 'STILL CLAMPED', 'THE STEEL IS THE SPRING', 'HANDLES JUST OPEN IT', 'FOLLOW → A NEW MACHINE EVERY DAY']
 vo = [d['text'] for d in json.load(open('vo/vo.json'))]
 P = dict(id='p113', track='A', group='E', slot='2026-12-12T17:00 Europe/London', topicKey='binder clip',
   topicKeyLine='topic key: binder clip (synonyms: bulldog clip, foldback clip, paper clamp; spring-steel body + wire lever handles) - not in learnings/topics-used.md (checked 98 rows incl. not-published + in-progress lists; nearest: p046 door handle torque = lever arm on a door, p065 mousetrap = spring trap, other objects)',

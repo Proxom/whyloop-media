@@ -13,7 +13,7 @@
  "tests": "TEST D (send line in the caption): Reel 2 of 3",
  "caption": "What Keeps a Binder Clip Shut? 📎\nGuess: a hidden spring, or no spring at all? 👇\nSend this to someone with a messy desk\nFollow @whyloop.hq for a new machine every day\n#howitworks #office #engineering #mechanism #physics",
  "firstComment": "Answer: the whole black body is the spring 🖤\n\nA binder clip is one strip of spring steel bent into a triangle. The two sides are bent so they press toward each other, and that squeeze is what holds the paper. The rolled edges at the jaws stop the steel edges cutting the paper, and they also hold the two wire handles.\n\n1. Raise the handles. Their wires rest on the back corners of the clip.\n2. Squeeze the handle ends together. Each handle is a lever: it pivots on the back corner and pries its jaw outward, bending the steel. The jaws open.\n3. Let go with paper inside, and the steel springs back and clamps the paper.\n4. Fold the handles down. The steel is still bent around the paper, so it keeps squeezing. The handles were only there to open it.\n\n(Simplified 3D model, not to scale; the bending of the steel is shown as each side turning at its back corner.)\n\nSources:\nWikipedia, Binder clip (a strip of spring steel bent into an isosceles triangle with loops at the apex; the loops hold the two wire handles used to open the clip; the handles can be folded down once the clip is attached): https://en.wikipedia.org/wiki/Binder_clip\nUS Patent 1,139,627, Louis E. Baltzley, Paper-binding clip (handles operate as levers with the back or the edges between the back and the sides as fulcrums, to spread the sides against the tension of the metal): https://patents.google.com/patent/US1139627A/en\nUS Patent 7,120,969, Binder clip (side panels spring-biased toward one another form the jaws; forcing the handles toward one another opens the jaws; clip body made of spring steel): https://patents.google.com/patent/US7120969B2/en",
- "altText": "3D animation of a black binder clip on a stack of white paper, with a voiceover. Under the question What keeps it shut? the silver wire handles are squeezed and the clip snaps shut on the paper, with a red circle on the jaws. Then a wide view of the paper stack standing on a desk with the clip on top. 1, the body is a steel spring: labels show the Spring steel body, the Jaws and the Paper, and green arrows show the sides pressing the jaws together. 2, the handles are levers: a label marks the Handle (lever) and a yellow ring marks the Pivot on the back corner; arrows squeeze the handle ends together, labelled Squeeze the handles, and the jaws pry open, labelled Jaws pry open. 3, let go: it snaps shut. The jaws snap back onto the paper with a burst, green rings mark the jaws, labelled Snap: clamped. 4, fold the handles: still shut. Arrows fold both handles down along the paper, and the green rings stay on the jaws, labelled Still clamped. The payoff reads The steel is the spring, handles just open it, a follow line appears and the video loops.",
+ "altText": "3D animation of a black binder clip on a stack of white paper, with a voiceover. Under the question What keeps it shut? the silver wire handles are squeezed and the clip snaps shut on the paper, with a red circle on the jaws. Then the view pulls back to the stack of paper with the clip on its top edge, the paper seated deep inside the jaws. 1, the body is a steel spring: labels show the Spring steel body, the Jaws and the Paper, and green arrows show the sides pressing the jaws together. 2, the handles are levers: a label marks the Handle (lever) and a yellow ring marks the Pivot on the back corner; arrows squeeze the handle ends together, labelled Squeeze the handles, and the jaws pry open, labelled Jaws pry open. 3, let go: it snaps shut. Arrows show the handles spring back out, labelled Let go, and the jaws snap back onto the paper with a burst, green rings mark the jaws, labelled Snap: clamped. 4, fold the handles: still shut. Arrows fold both handles down along the paper, and the green rings stay on the jaws, labelled Still clamped. The payoff reads The steel is the spring, handles just open it, a follow line appears and the video loops.",
  "onScreen": [
   "INSIDE IT",
   "WHAT KEEPS IT",
@@ -28,6 +28,7 @@
   "SQUEEZE THE HANDLES",
   "JAWS PRY OPEN",
   "LET GO: IT SNAPS SHUT",
+  "LET GO",
   "SNAP: CLAMPED",
   "FOLD THE HANDLES: STILL SHUT",
   "STILL CLAMPED",
@@ -47,5 +48,21 @@
   "https://en.wikipedia.org/wiki/Binder_clip",
   "https://patents.google.com/patent/US1139627A/en",
   "https://patents.google.com/patent/US7120969B2/en"
- ]
+ ],
+ "status": "scheduled",
+ "mediaUrls": [
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p113/clip_reel_v3.mp4"
+ ],
+ "coverUrl": "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p113/clip_cover_v3.jpg",
+ "scheduledAt": "2026-12-12T17:00:00 Europe/London",
+ "visualScore": "v1 (10 Dec) 4 -> not scheduled. v2 (11 Dec, paper seated deep in the jaws, wider jaw opening 7.9 mm, snap on a still camera, handles in frame, no wide desk shot) fresh review 5.5 (stills 6/6/6/6/5.5/5), clarity YES -> rule B 5 band: one fix pass (jaw text clear of the jaws, fold camera pulled back so handles stay in frame, squeeze arrows off the title, end orbit instead of a static hold, end flash removed, satin body), no re-score -> v3 scheduled.",
+ "qualityAudit": {
+  "technical": "PASS 1080x1920 H.264 High yuv420p 30 fps, AAC 48 kHz, 23.8 s, first/last frame luma 62/96",
+  "mechanism": "PASS kin.py: jaws never cut into the paper, handle ends never cross (37.9 -> 18.7 mm), handles never pass through the side plates or the paper, fold only with the jaws closed, jaws open only with the handles up",
+  "facts": "PASS caption + first comment + VO from Wikipedia Binder clip, US1139627A, US7120969B2 (recorded 10 Dec)",
+  "text": "PASS pyspellchecker flags only baltzley (inventor), howitworks, whyloop, hq; safe zones checked on the 0.5 s frame; hook 118 px, labels 52 px",
+  "audio": "PASS -15.1 LUFS, TP -3.0 dBTP, 4 kHz high-pass gap 20.3 dB; low thumps on the snap and the fold, no bells/beeps",
+  "look": "PASS 6 stills + safe-zone frame checked: no glitches, black frames or cut-off text",
+  "clarity": "PASS fresh reviewer explained it correctly from frames + VO; 14-year-old: yes"
+ }
 }
