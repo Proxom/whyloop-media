@@ -16,17 +16,17 @@ Sources:
 US Patent 6,176,398 (the trigger cants the gripping plate until it grips the piston rod and urges it forward; on release the plate returns upright; a release plate at the rear becomes canted and engages the rod to prevent retraction; the user depresses it to free the rod): https://patents.google.com/patent/US6176398B1/en
 US Patent 2,784,603 (pulling the hand lever tilts the clutch plate (a plate with a hole) on the rod from a perpendicular, disengaged position into a position where it grips the rod; a coil spring returns the plate and it releases the rod; holding means stop the rod moving back under the back pressure of the compound): https://patents.google.com/patent/US2784603A/en"""
 alt = ("3D animation of a blue caulk gun with a white caulk tube, with a voiceover. Under the question Why only forward? the trigger is squeezed, a metal plate on the rod tips and the rod jumps forward, "
-       "with a red circle around the plate. Then the whole gun is shown, and the side of the handle fades away to show it cut in half. "
+       "with a red circle around the plate. Then the whole gun is shown, labelled Caulk gun, and the side of the handle fades away to show it cut in half. "
        "1, squeeze: the plate tips. Close up, the rod passes through the hole in a steel plate; bars compare Hole 10 mm with Rod 8 mm. The trigger's top pushes the bottom of the plate, it tips, "
        "and the hole bar shrinks to 8 mm and turns green; green rings mark where the hole edges touch the rod, labelled Bites. "
-       "2, tipped, it grabs the rod: the trigger squeezes further and the tipped plate drags the rod forward, labelled Rod plus 8 mm. "
-       "3, let go: a spring resets it. The spring between the plate and the tube glows, the plate stands upright and slides back alone, labelled Rod stays put. "
-       "4, a back plate blocks it: a second plate behind the handle sits tipped the other way; an arrow labelled Caulk pushes back pushes on the rod, green rings show the back plate biting, labelled It can't go back. "
+       "2, tipped, it grabs the rod: the trigger squeezes further and the tipped plate drags the rod forward; a yellow band painted on the rod moves away from a dashed line, labelled Rod plus 8 mm. "
+       "3, let go: a spring resets it. The spring between the plate and the tube glows, the plate stands upright and slides back alone, labelled Plate slides back, while the yellow band stays on its dashed line, labelled Rod stays put. "
+       "4, a back plate blocks it: a second plate behind the handle sits tipped the other way, and an arrow labelled Caulk pushes back pushes on the rod. A thumb arrow labelled Push it upright stands the back plate up, and the rod slides back a little, labelled Upright: it slides. Let go, the back plate tips again, green rings show it biting the rod, and the band stops on a green dashed line, labelled Tipped again: stuck. "
        "The payoff reads A tipped plate bites, one way only, the trigger squeezes again, a follow line appears and the video loops.")
 on = ['INSIDE IT', 'WHY ONLY', 'FORWARD?', 'SQUEEZE: THE PLATE TIPS', 'PLATE', 'ROD', 'HOLE 10.0 MM', 'HOLE 8.0 MM', 'ROD 8 MM', 'BITES!', 'TIPPED, IT GRABS THE ROD', 'TRIGGER', 'ROD +8 MM',
-      'LET GO: A SPRING RESETS IT', 'SPRING', 'ROD STAYS PUT', 'A BACK PLATE BLOCKS IT', 'BACK PLATE', 'CAULK PUSHES BACK', "IT CAN'T GO BACK", 'A TIPPED PLATE BITES', 'ONE WAY ONLY', 'FOLLOW → A NEW MACHINE EVERY DAY']
+      'LET GO: A SPRING RESETS IT', 'SPRING', 'ROD STAYS PUT', 'A BACK PLATE BLOCKS IT', 'BACK PLATE', 'CAULK PUSHES BACK', 'PUSH IT UPRIGHT', 'UPRIGHT: IT SLIDES', 'TIPPED AGAIN: STUCK', 'CAULK GUN', 'PLATE SLIDES BACK', 'A TIPPED PLATE BITES', 'ONE WAY ONLY', 'FOLLOW → A NEW MACHINE EVERY DAY']
 vo = [d['text'] for d in json.load(open('vo/vo.json'))]
-P = dict(id='p111', track='A', group='E', slot='2026-12-12T17:00 Europe/London', topicKey='caulk gun',
+P = dict(id='p111', track='A', group='E', slot='2026-12-13T17:00 Europe/London', topicKey='caulk gun',
   topicKeyLine='topic key: caulk gun (synonyms: caulking gun, sealant gun, silicone gun, drip-less gun, gripping plate / friction plate drive) - not in learnings/topics-used.md (checked 98 rows incl. not-published + in-progress lists; nearest: p034 ratchet winch and p048 ratchet wrench use toothed pawls, a different mechanism)',
   outlier='scorecard 7 Dec rule 1 (hand tool + why only one way; moving first frame); our own model, script, words and sound',
   topic='Smooth-rod caulk gun: the trigger tips the gripping plate until the hole edges bind on the rod, then drags it forward; a spring returns the plate upright so it slides back; a rear release plate tipped the other way stops the rod going back.',

@@ -7,12 +7,14 @@
 import json, math
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
-T = dict(vo0=0.15, cutIn=2.3, fadeA=2.9, fadeB=3.6, s1=3.7, vo1=3.85, bars=4.2, s2=8.3, vo2=8.45, s3=13.4, vo3=13.55, s4=17.6, vo4=17.75, tug=18.9, ans=21.4, vo5=21.55)
-LOOP = 26.0
+T = dict(vo0=0.15, cutIn=2.3, fadeA=2.45, fadeB=2.9, s1=2.95, vo1=3.1, bars=4.2, s2=8.3, vo2=8.45, s3=13.4, vo3=13.55, s4=17.6, vo4=17.75, tug=18.3,
+         upA=18.15, upB=18.45, bkA=18.6, bkB=19.4, dnA=19.6, dnB=19.8, ans=22.6, vo5=22.75)
+BACK = 6.0   # release demo: thumb stands the back plate up, caulk pressure slides the rod back 6 mm, release -> it bites
+LOOP = 27.2
 # cycles: tilt start, tilt end (bite), push end, untilt end, slide-back end; push starts at 'pa'
 CYC = [dict(ta=0.3, tb=0.6, pa=0.6, pb=1.1, ua=1.45, ub=1.7, bb=2.05, shot=0),
        dict(ta=6.1, tb=7.9, pa=10.2, pb=12.2, ua=14.6, ub=15.3, bb=16.5, shot=1),
-       dict(ta=22.0, tb=22.25, pa=22.25, pb=22.85, ua=23.2, ub=23.4, bb=23.8, shot=1)]
+       dict(ta=23.2, tb=23.45, pa=23.45, pb=24.05, ua=24.4, ub=24.6, bb=25.0, shot=1)]
 starts = [T['vo0'], T['vo1'], T['vo2'], T['vo3'], T['vo4'], T['vo5']]; nxt = [T['cutIn'], T['s2'], T['s3'], T['s4'], T['ans'], LOOP - 0.8]
 for i in range(6): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
 G = dict(DR=8.0, DH=10.0, TP=2.5, STROKE=8.0, XC0=-26.0, PU=16.0, PD=-26.0, WALL=0.0, RN=2.5, P=[-33.0, -50.0], LT=26.0,
@@ -40,6 +42,10 @@ def state(t):
             th = seg(t, c['ua'], c['ub'], THB, 0); xc = seg(t, c['ub'], c['bb'], G['XC0'] + G['STROKE'], G['XC0'])
         # back plate: dragged toward upright while the rod moves forward, springs back to the bite after
         bth = -THB + 4.0 * math.radians(1) * (seg(t, c['pa'] - 0.05, c['pa'] + 0.15, 0, 1) - seg(t, c['pb'], c['pb'] + 0.2, 0, 1))
+        if c is CYC[1]:   # release demo between cycle 2 and cycle 3
+            up = seg(t, T['upA'], T['upB'], 0, 1) - seg(t, T['dnA'], T['dnB'], 0, 1)
+            if T['upA'] < t < T['dnB'] + 1e-9: bth = -THB + (THB - math.radians(6.0)) * up   # stood up to 6 deg: hole wide open, its spring not solid
+            xr -= seg(t, T['bkA'], T['bkB'], 0, BACK)
     return xr, xc, th, bth, shot
 # plate geometry helpers: plate centre (xc, 0), tilt th (bottom forward). u = in-plane up (-sin, cos), n = normal forward (cos, sin)
 def face_x(xc, th, y, side):  # x of the rear (side -1) / front (+1) face at height y
@@ -81,6 +87,7 @@ for t, xr, xc, thd, phd, bthd, cut, shot in rows:
             assert G['HEAD_R'] + 3 < x < G['WALL'] - 0.5, ('drive plate hits a wall', t, x)
         assert y * math.cos(th) < G['HEAD_T'] - 1.5 and y * math.cos(th) > G['HEAD_B'] - 30
     assert abs(G['PU'] * math.cos(th)) < G['HEAD_T'] - 1.5, 'plate top hits the head top'
+    Lb = -50.0 - face_x(G['XB'], bth, G['YSPR'], 1); assert Lb > (5 + 2) * 2 * G['BSPR_W'] + 0.5, ('back spring solid', t, Lb)
     # back plate top clears the head rear wall outer face (x = HEAD_R - 3)
     xtop = face_x(G['XB'], bth, G['BU'], 1); assert xtop < G['HEAD_R'] - 3 - 1.0, ('back plate in the wall', t, xtop)
     # trigger: every outline point stays in front of the handle web (rear edge) and inside the head/handle in z (by construction)
@@ -90,9 +97,9 @@ for t, xr, xc, thd, phd, bthd, cut, shot in rows:
         a, b = G['HR']; s = cross(a, b, (rear, py)); assert s / math.hypot(b[0] - a[0], b[1] - a[1]) > 1.5, ('trigger hits the handle web', t, px, py)
     # nothing moves without a cause: rod moves only while the plate is tipped to the bite
 for a, c in zip(rows, rows[1:]):
-    if abs(c[1] - a[1]) > 1e-9 and c[7] == a[7]: assert abs(c[3] - G['THB']) < 1e-6, ('rod moved while the plate is not biting', c[0])
-    if c[1] < a[1] - 1e-9 and c[7] == a[7]: raise AssertionError(('rod went back', c[0]))
-G.update(LOOP=LOOP, T=T, FPS_K=FPS_K, CYC=CYC)
+    if c[1] > a[1] + 1e-9 and c[7] == a[7]: assert abs(c[3] - G['THB']) < 1e-6, ('rod moved forward while the drive plate is not biting', c[0])
+    if c[1] < a[1] - 1e-9 and c[7] == a[7]: assert opening(math.radians(abs(c[5]))) > DR + 1.0 and abs(c[3]) < 1e-6, ('rod went back while a plate bites', c[0])   # only with the back plate stood up and the drive plate upright
+G.update(LOOP=LOOP, T=T, FPS_K=FPS_K, CYC=CYC, BACK=BACK)
 json.dump(G, open('geom.json', 'w'), indent=1); json.dump([[round(v, 5) for v in r] for r in rows], open('kin.json', 'w'))
 mx = max(r[4] for r in rows)
 print('kin PASS: bind angle %.2f deg (hole %.0f, rod %.0f, plate %.1f), stroke %.0f, max trigger %.1f deg, tongue %.1f' % (G['THB'], DH, DR, TP, G['STROKE'], mx, G['LT']))
