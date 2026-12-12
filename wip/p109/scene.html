@@ -31,6 +31,7 @@ M.dieIn = phys({ color: 0x7a5418, metalness: 0.9, roughness: 0.45, side: THREE.D
 M.dieSec = phys({ color: 0xffffff, map: hatch('#e0a52a', 'rgba(90,55,0,0.45)'), roughness: 0.5 });
 M.tray = phys({ color: 0x23262b, roughness: 0.45, clearcoat: 0.2 });
 M.paper = phys({ color: 0xf7f6f1, roughness: 0.85 });
+M.paperEdge = phys({ color: 0x9c968a, roughness: 0.9 });
 M.chad = phys({ color: 0xfff3a8, roughness: 0.8, emissive: 0x221c00 });
 M.grip = phys({ color: 0x1c1e22, roughness: 0.55, bumpMap: K.grainTex(4, 22), bumpScale: 0.2 });
 const add = (m, p = scene) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
@@ -61,7 +62,7 @@ const HOUSE = new THREE.Group(); scene.add(HOUSE);
 function sheet(halfOnly) { const [x0, x1] = G.PAPER_X; const sh = new THREE.Shape();
   if (!halfOnly) { sh.moveTo(x0, -40); sh.lineTo(x1, -40); sh.lineTo(x1, 40); sh.lineTo(x0, 40); sh.closePath(); const h = new THREE.Path(); h.absarc(0, 0, G.RP, 0, Math.PI * 2, true); sh.holes.push(h); }
   else { sh.moveTo(x0, -40); sh.lineTo(x1, -40); sh.lineTo(x1, 0); sh.lineTo(G.RP, 0); sh.absarc(0, 0, G.RP, 0, -Math.PI, true); sh.lineTo(x0, 0); sh.closePath(); }
-  const g = new THREE.ExtrudeGeometry(sh, { depth: G.PAPER_Y[1] - G.PAPER_Y[0], bevelEnabled: false, curveSegments: 48 }); const m = add(new THREE.Mesh(g, M.paper)); m.rotation.x = Math.PI / 2; m.position.y = G.PAPER_Y[1];
+  const g = new THREE.ExtrudeGeometry(sh, { depth: G.PAPER_Y[1] - G.PAPER_Y[0], bevelEnabled: false, curveSegments: 48 }); const m = add(new THREE.Mesh(g, [M.paper, M.paperEdge])); m.rotation.x = Math.PI / 2; m.position.y = G.PAPER_Y[1];
   m.scale.z = 1; return m; }
 // rotation.x = +90 deg maps shape y -> world z and extrude depth -> world -y: the sheet spans PAPER_Y[1] down to PAPER_Y[0]
 const PAPF = sheet(false), PAPH = sheet(true);
@@ -87,19 +88,21 @@ function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(
   if (Math.abs(b[3] - a[3]) > 3 || Math.abs(b[1] - a[1]) > 3) return a; return a.map((v, j) => v + (b[j] - v) * u); }
 const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
 let KK = null;
+const PULL_A = T.relB + 0.15, PULL_B = T.relB + 1.4, PULL = 70;   // the sheet is pulled out through the slot (pin up, above the guide plate: no contact) to show the hole
+const pullX = (t) => { const u = Math.min(1, Math.max(0, (t - PULL_A) / (PULL_B - PULL_A))); return t >= LOOP - 0.12 ? 0 : PULL * u * u * (3 - 2 * u); };
 function setScene(t) {
   const k = KK = kin(t); const yb = k[1]; const ha = (t < T.cutIn || t >= T.ans) ? 0 : k[4];
   PIN.position.y = yb; SPR.setLength(yb + G.COLLAR - G.GUIDE[3]); LEV.rotation.z = -k[2] * D2R; CHAD.position.y = k[3] + CT / 2;
-  M.body.opacity = ha; M.body.depthWrite = ha > 0.98; HOUSE.visible = ha > 0.01; PAPF.visible = ha > 0.5; PAPH.visible = ha <= 0.5;
-  K.glow(PIN, (t > T.shearA && t < T.shearB + 0.2) || (t > T.hpA && t < T.hpB) ? 0.4 : 0, 0x2f8cff);
+  M.body.opacity = ha; M.body.depthWrite = ha > 0.98; HOUSE.visible = ha > 0.01; const pulling = t >= PULL_A; PAPF.visible = ha > 0.5 || pulling; PAPH.visible = ha <= 0.5 && !pulling;
+  PAPF.position.x = PAPH.position.x = pullX(t);
   K.glow(SPR, (t > T.relA - 0.2 && t < T.relB + 0.3) ? 0.6 : 0, 0xffd21f);
   K.shoot(st, CAMK, t);
 }
 // ---------- camera ----------
 const ck = (t, p, dist, el, az) => [t, p[0], p[1], p[2], dist, el, az];
-const HOOK = [0, 19, 0], HERO = [-6, 28, 0], CUT = [-1, 31.5, 0], MAC = [0, 12.2, 0];
+const HOOK = [0, 19, 0], HERO = [-6, 28, 0], CUT = [-1, 31.5, 0], MAC = [0, 12.2, 0], HOLEV = [64, 14, 4];
 const CAMK = [ck(0, HOOK, 143, 4, 8), ck(T.cutIn - 0.01, HOOK, 143, 4, 8), ck(T.cutIn, HERO, 330, 20, 28), ck(T.fadeA, HERO, 300, 18, 24), ck(T.fadeB + 0.1, CUT, 238, 4, 6),
-  ck(T.pressB, CUT, 238, 4, 6), ck(T.shearA - 0.2, MAC, 76, 3, 6), ck(T.fallB + 0.3, MAC, 76, 3, 6), ck(T.s3 + 0.5, CUT, 238, 4, 6), ck(LOOP, CUT, 238, 4, 6)];
+  ck(T.pressB, CUT, 238, 4, 6), ck(T.shearA - 0.2, MAC, 76, 3, 6), ck(T.fallB + 0.3, MAC, 76, 3, 6), ck(T.relB + 0.1, CUT, 238, 4, 6), ck(T.relB + 1.5, HOLEV, 118, 44, 14), ck(LOOP, HOLEV, 110, 44, 14)];
 // orbitCam interpolates between keys; a jump cut needs two keys 0.01 s apart (cutIn)
 // ---------- overlay ----------
 const sc = (x, y, z = 0) => S.toScreen(camera, V(x, y, z));
@@ -132,8 +135,9 @@ function overlay(t) {
     if (t >= T.snip && t < T.snip + 1.6) { g2.save(); S.outlined(g2, 'SNIP!', S.CX, 1290, 110, '#ffd21f'); g2.restore(); }
     S.tag(g2, hard(t, T.fallA, T.s3), 'THE CIRCLE FALLS OUT', ...sc(0, Math.max(k[3] + 0.5, 2), 3), -60, 200, 50, '#fff3a8'); }
   if (s3) { const [sx, sy] = sc(G.SPR_R + 0.8, G.GUIDE[3] + 6, 0); arrowC(g2, hard(t, T.relA - 0.2, T.relB + 0.3), sx + 70, sy + 40, sx + 70, sy - 150, 26, '#ffd21f');
-    S.tag(g2, hard(t, T.relA - 0.2, T.ans), 'SPRING PUSHES IT UP', sx, sy, 130, 120, 50, '#ffd21f');
-    S.tag(g2, hard(t, T.relB, T.ans), 'CLEAN ROUND HOLE', ...sc(-G.RP - 0.3, G.PAPER_Y[1], 0), -120, 230, 50, '#ffffff');
+    S.tag(g2, hard(t, T.relA - 0.2, T.relB + 0.9), 'SPRING PUSHES IT UP', sx, sy, 130, 120, 50, '#ffd21f');
+    { const px = pullX(t); S.tag(g2, hard(t, T.relB + 1.3, LOOP - 1.5), 'CLEAN ROUND HOLE', ...sc(px, G.PAPER_Y[1], G.RP), -60, 260, 50, '#ffffff');
+      const [ax, ay] = sc(px + 7, G.PAPER_Y[1], 9); arrowC(g2, hard(t, PULL_A - 0.1, PULL_B), ax, ay, ax + 150, ay, 26, '#ffffff'); }
     { const [x, y] = levPt(18, G.PIV[1] + 3); arrowC(g2, hard(t, T.relA - 0.3, T.relB), x, y - 12, x, y - 110, 28, '#ffd21f'); const [lx, ly] = levPt(18, G.PIV[1] - 3); S.tag(g2, hard(t, T.relA - 0.3, T.relB + 0.4), 'LET GO', lx, ly, 20, 110, 50, '#ffd21f'); } }
   K.TXT.step(g2, s1, 1, 'PRESS: A STEEL PIN GOES DOWN', 56);
   K.TXT.step(g2, s2, 2, 'TWO EDGES SLIDE PAST: SNIP', 58);

@@ -22,7 +22,7 @@ alt = ("3D animation of a desk hole punch, with a voiceover. Under the question 
        "1, press: a steel pin goes down. A white arrow presses the handle; labels show the Handle, Steel pin, Spring, Paper and the brass Hole plate, and the pin comes down onto the paper. "
        "2, two edges slide past: snip. A close-up in slow motion: blue dots mark the pin edge and yellow dots the edge of the hole in the brass plate, with a label Tiny gap (drawn bigger); the pin edge slides down past the hole edge, "
        "the paper is cut with a burst and the word Snip!, and the circle falls out into the tray. "
-       "3, let go: a spring lifts it. A yellow arrow labelled Let go lifts the handle, and another shows the spring pushing the pin back up out of a clean round hole. "
+       "3, let go: a spring lifts it. A yellow arrow labelled Let go lifts the handle, and another shows the spring pushing the pin back up. Then a white arrow pulls the sheet out of the punch and the camera looks down on a clean round hole in the paper, labelled Clean round hole. "
        "The payoff reads Two edges slide past, like round scissors, a follow line appears and the video loops.")
 on = ['INSIDE IT', 'HOW DOES IT CUT', 'A PERFECT CIRCLE?', 'PRESS: A STEEL PIN GOES DOWN', 'HANDLE', 'STEEL PIN', 'SPRING', 'PAPER', 'HOLE PLATE', 'TWO EDGES SLIDE PAST: SNIP', 'PIN EDGE', 'HOLE EDGE',
       'TINY GAP (DRAWN BIGGER)', 'LET GO', 'SNIP!', 'THE CIRCLE FALLS OUT', 'LET GO: A SPRING LIFTS IT', 'SPRING PUSHES IT UP', 'CLEAN ROUND HOLE', 'TWO EDGES SLIDE PAST', 'LIKE ROUND SCISSORS', 'FOLLOW → A NEW MACHINE EVERY DAY']

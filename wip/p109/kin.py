@@ -4,7 +4,7 @@ import json, math
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
 T = dict(vo0=0.12, hpA=0.3, hpB=0.9, hfA=0.95, hfB=1.3, hrA=1.4, hrB=1.95, cutIn=2.4, s1=2.5, vo1=2.65, fadeA=3.9, fadeB=4.6, pressA=3.6, pressB=6.2,
-         s2=6.4, vo2=6.55, shearA=7.4, shearB=11.4, fallA=11.6, fallB=12.5, s3=14.0, vo3=14.15, relA=14.6, relB=15.8, ans=17.9, vo4=18.05, unA=17.9, unB=18.7)
+         s2=6.4, vo2=6.55, shearA=8.55, shearB=12.4, fallA=12.55, fallB=13.4, s3=14.0, vo3=14.15, relA=14.6, relB=15.8, ans=17.9, vo4=18.05, unA=17.9, unB=18.7)
 LOOP = 22.0
 starts = [T['vo0'], T['vo1'], T['vo2'], T['vo3'], T['vo4']]; nxt = [T['cutIn'], T['s2'], T['s3'], T['ans'], LOOP - 0.6]
 for i in range(5): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])

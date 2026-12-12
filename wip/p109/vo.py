@@ -5,11 +5,11 @@ TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "How does a hole punch cut a perfect circle?",
  "Press the handle. It pushes a steel pin down onto the paper.",
- "The hole below is just a tiny bit wider than the pin. Their sharp edges slide past each other, like round scissors. Snip!",
+ "The hole below is just a tiny bit wider than the pin. Snip! Their sharp edges slide past each other, like round scissors.",
  "Let go, and a spring pushes the pin back up. Ready for the next hole.",
  "Two round edges slide past each other, like scissors.",
 ]
-k = Kokoro(f'{TTS}/model_q8.onnx', f'{TTS}/voices.npz')
+k = Kokoro(f'{TTS}/kokoro-v1.0.int8.onnx', f'{TTS}/voices-v1.0.bin')
 info = []
 for i, L in enumerate(LINES):
     s, sr = k.create(L, voice='af_heart', speed=1.12, lang='en-us')
