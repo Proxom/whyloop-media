@@ -18,17 +18,17 @@ US 2007/0044618 A1, Hole punch element (a return spring is commonly used to retu
 University of Manchester, Structural Concepts of a Hole Punch (the shearing effect of the punch rods creates the hole; a spring forces the rod upward and returns the arm): https://www.mub.eps.manchester.ac.uk/structural-concepts/wp-content/uploads/sites/86/2021/10/Structural-Concepts-of-a-Hole-Punch.pdf"""
 alt = ("3D animation of a desk hole punch, with a voiceover. Under the question How does it cut a perfect circle? the punch is shown cut in half: a steel pin with a spring around it comes down "
        "through a sheet of paper, a small paper circle is snipped out with a yellow burst and drops into the black tray full of old paper circles. "
-       "Then the whole blue hole punch is shown on a wooden desk with the paper in its slot, and its cover fades away. "
-       "1, press: a steel pin goes down. A white arrow presses the handle; labels show the Handle, Steel pin, Spring, Paper and Hole plate, and the pin comes down onto the paper. "
-       "2, two edges slide past: snip. A close-up in slow motion: blue dots mark the pin edge and yellow dots the hole edge, labelled Gap: a tiny bit wider; the pin edge slides down past the hole edge, "
+       "Then the whole blue hole punch is shown on a wooden desk with the paper in its slot, a white arrow presses the handle, and its cover fades away. "
+       "1, press: a steel pin goes down. A white arrow presses the handle; labels show the Handle, Steel pin, Spring, Paper and the brass Hole plate, and the pin comes down onto the paper. "
+       "2, two edges slide past: snip. A close-up in slow motion: blue dots mark the pin edge and yellow dots the edge of the hole in the brass plate, with a label Tiny gap (drawn bigger); the pin edge slides down past the hole edge, "
        "the paper is cut with a burst and the word Snip!, and the circle falls out into the tray. "
-       "3, let go: a spring lifts it. A yellow arrow shows the spring pushing the pin back up out of a clean round hole. "
+       "3, let go: a spring lifts it. A yellow arrow labelled Let go lifts the handle, and another shows the spring pushing the pin back up out of a clean round hole. "
        "The payoff reads Two edges slide past, like round scissors, a follow line appears and the video loops.")
 on = ['INSIDE IT', 'HOW DOES IT CUT', 'A PERFECT CIRCLE?', 'PRESS: A STEEL PIN GOES DOWN', 'HANDLE', 'STEEL PIN', 'SPRING', 'PAPER', 'HOLE PLATE', 'TWO EDGES SLIDE PAST: SNIP', 'PIN EDGE', 'HOLE EDGE',
-      'GAP: A TINY BIT WIDER', 'SNIP!', 'THE CIRCLE FALLS OUT', 'LET GO: A SPRING LIFTS IT', 'SPRING PUSHES IT UP', 'CLEAN ROUND HOLE', 'TWO EDGES SLIDE PAST', 'LIKE ROUND SCISSORS', 'FOLLOW → A NEW MACHINE EVERY DAY']
+      'TINY GAP (DRAWN BIGGER)', 'LET GO', 'SNIP!', 'THE CIRCLE FALLS OUT', 'LET GO: A SPRING LIFTS IT', 'SPRING PUSHES IT UP', 'CLEAN ROUND HOLE', 'TWO EDGES SLIDE PAST', 'LIKE ROUND SCISSORS', 'FOLLOW → A NEW MACHINE EVERY DAY']
 vo = [d['text'] for d in json.load(open('vo/vo.json'))]
-P = dict(id='p109', track='A', group='E', slot='2026-12-11T17:00 Europe/London', topicKey='hole punch',
-  topicKeyLine='topic key: hole punch (synonyms: paper punch, hole puncher, punch and die, chad) - not in learnings/topics-used.md (checked 98 rows incl. not-published + in-progress lists; p081 pencil sharpener = blade shaving, p080 can opener = rolling cutter, both different mechanisms)',
+P = dict(id='p109', track='A', group='E', slot='2026-12-14T17:00 Europe/London', topicKey='hole punch',
+  topicKeyLine='topic key: hole punch (synonyms: paper punch, hole puncher, punch and die, chad) - not in learnings/topics-used.md (checked 100 rows incl. not-published + in-progress lists; p081 pencil sharpener = blade shaving, p080 can opener = rolling cutter, both different mechanisms)',
   outlier='scorecard 7 Dec rule 1 (handheld / everyday object, moving first frame) + pencil sharpener (top 20 %) = desk tool that cuts; our own model, script, words and sound',
   topic='Desk hole punch: the lever pushes a steel pin through the paper into a die hole only slightly wider; the two edges shear the paper like round scissors; the chad drops into the tray and a return spring lifts the pin.',
   hook='HOW DOES IT CUT / A PERFECT CIRCLE?', title='How Does a Hole Punch Cut a Perfect Circle? 📎',
