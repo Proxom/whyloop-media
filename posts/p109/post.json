@@ -50,5 +50,15 @@
   "https://en.wikipedia.org/wiki/Punching",
   "https://patents.google.com/patent/US20070044618A1/en",
   "https://www.mub.eps.manchester.ac.uk/structural-concepts/wp-content/uploads/sites/86/2021/10/Structural-Concepts-of-a-Hole-Punch.pdf"
- ]
+ ],
+ "status": "scheduled",
+ "scheduledAt": "2026-12-14T17:00 Europe/London",
+ "metricoolPostId": 465041553,
+ "visualScore": 5,
+ "clarity": "YES",
+ "mediaUrls": [
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p109/punch_reel_v2.mp4",
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p109/punch_cover_v2.jpg"
+ ],
+ "qualityAudit": "HARD GATE PASS: 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 22.0 s, first/last frame not black; kin.py PASS (pin fits every hole, gap 0.9 < paper 1.2, lever never hits housing/tower/post, spring never solid, chad below pin face, pin moves only with press/spring); sources in first comment (Wikipedia x2, US 2007/0044618 A1, Univ. Manchester); pyspellchecker flags only howitworks/hq/whyloop (hashtag/handle); safe zones checked; -15.0 LUFS, -3.0 dBTP, HP4k gap 20.3 dB; 6 stills + 0.5 s safe-zone frame inspected, no glitches."
 }

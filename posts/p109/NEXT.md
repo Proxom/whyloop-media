@@ -1,4 +1,4 @@
-# p109 desk hole punch "HOW DOES IT CUT / A PERFECT CIRCLE?" - track A (Kokoro af_heart) - group E - NOT SCHEDULED (run ig-kind-gates-rzsisf-1010-09dec)
+# p109 desk hole punch "HOW DOES IT CUT / A PERFECT CIRCLE?" - track A (Kokoro af_heart) - group E - SCHEDULED 14 Dec 2026 17:00 (Metricool 465041553, run ig-kind-gates-lqso3s-1010-12dec; v1 built 9 Dec)
 topic key: hole punch (paper punch, punch and die, chad) - not in the registry. Facts verified (post.json sources: Wikipedia Hole punch + Punching, US 2007/0044618 A1, Univ. Manchester structural concepts PDF).
 Built: kin.py (lever 7 deg, pin stroke 7.5 mm, spring 8-15.5 mm, chad pushed out then falls), scene.html (half section, red cut faces, housing fades), vo.py, audio.py (-15.1 LUFS, -3.1 dBTP, HP4k gap 20.3 dB), mkpost.py.
 HARD GATE technical PASS. Fresh review (9 Dec 10:41): clarity NO, visual 4 -> NOT scheduled (rule B).
