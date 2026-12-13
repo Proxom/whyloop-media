@@ -29,6 +29,7 @@ for c in [T['s1'], T['s2'], T['s3'], T['ans']]: put(tock(200), c, gain=0.13)
 put(thump(140), 1.48, gain=0.55); put(tock(330), 1.48, gain=0.35)
 put(thump(130), 8.95, gain=0.6); put(tock(300), 8.95, gain=0.42)
 put(thump(95), T['pullB'] - 0.05, gain=0.45); put(tock(220), T['pullB'] - 0.05, gain=0.2)
+for ts in ((T['tugA'] + T['tugB']) / 2, T['tugB']): put(thump(95), ts - 0.03, gain=0.4); put(tock(220), ts - 0.03, gain=0.18)   # v2: the two tugs slam the rope into the gate
 for a0, b0, g in [(0.6, 1.3, 0.05), (5.6, 8.2, 0.05)]:
     n = int((b0 - a0) * SR); s = bandnoise(n, 70, 300) * np.sin(np.linspace(0, np.pi, n)) ** 0.7; put(s, a0, gain=g * 8)
 def note(m): return 440 * 2 ** ((m - 69) / 12)

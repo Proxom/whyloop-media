@@ -26,10 +26,17 @@ M.gate = phys({ color: 0xd3d8de, metalness: 1, roughness: 0.22, envMapIntensity:
 M.pin = phys({ color: 0xb9bec4, metalness: 1, roughness: 0.3 });
 // rope: kernmantle sheath (red with white flecks, diagonal weave)
 const ropeTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#c4231c'; g.fillRect(0, 0, 256, 64);
-  for (let i = -64; i < 320; i += 16) { g.strokeStyle = 'rgba(70,0,0,0.45)'; g.lineWidth = 5; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 64); g.stroke();
-    g.strokeStyle = 'rgba(255,240,220,0.85)'; g.lineWidth = 3; if ((i / 16) % 3 === 0) { g.beginPath(); g.moveTo(i + 8, 0); g.lineTo(i + 40, 64); g.stroke(); } }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(110, 2); t.anisotropy = 8; return t; })();
-M.rope = phys({ color: 0xffffff, map: ropeTex, roughness: 0.8, bumpMap: ropeTex, bumpScale: 0.12 });
+  for (let i = -64; i < 320; i += 8) { g.strokeStyle = 'rgba(90,10,6,0.28)'; g.lineWidth = 3; g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 32, 64); g.stroke();
+    g.strokeStyle = 'rgba(90,10,6,0.22)'; g.beginPath(); g.moveTo(i + 32, 0); g.lineTo(i, 64); g.stroke();
+    if ((i / 8) % 5 === 0) { g.strokeStyle = 'rgba(255,236,210,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(i + 4, 0); g.lineTo(i + 36, 64); g.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 2); t.anisotropy = 8; return t; })();
+M.rope = phys({ color: 0xffffff, map: ropeTex, roughness: 0.85, sheen: 0.6, sheenRoughness: 0.6, sheenColor: 0xff9080 });
+// rope section face (front strand cut away): red sheath ring + white braided core, like the kit's red cut faces
+const ropeCut = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#b81e17'; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill();
+  g.fillStyle = '#f2ece2'; g.beginPath(); g.arc(128, 128, 88, 0, 7); g.fill(); g.strokeStyle = 'rgba(120,110,95,0.7)'; g.lineWidth = 4;
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * Math.PI, r = k ? 52 : 0; g.beginPath(); g.arc(128 + r * Math.cos(a), 128 + r * Math.sin(a), 28, 0, 7); g.stroke(); }
+  g.strokeStyle = 'rgba(60,0,0,0.6)'; g.lineWidth = 6; g.beginPath(); g.arc(128, 128, 125, 0, 7); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 M.sling = phys({ color: 0xeceae4, roughness: 0.7, bumpMap: K.grainTex(5, 30), bumpScale: 0.3 });
 // rock wall texture (grey-ochre limestone)
 const rockTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#8b8174'; g.fillRect(0, 0, 1024, 1024);
@@ -41,11 +48,11 @@ const rockTex = (() => { const c = document.createElement('canvas'); c.width = c
 const add = (m, p = scene) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
 { const w = add(new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), phys({ color: 0xffffff, map: rockTex, roughness: 0.95, bumpMap: rockTex, bumpScale: 2.5 }))); w.position.set(0, 0, -300); }
 // ---------- carabiner (local frame of kin.py) ----------
-const CARA = new THREE.Group(); CARA.rotation.z = Math.PI; CARA.position.set(-3, 6, 0); scene.add(CARA);
+const CARA = new THREE.Group(); CARA.rotation.z = 0; CARA.position.set(3, -4, 0); scene.add(CARA);
 const curve = new THREE.CatmullRomCurve3(G.FR.map(([x, y]) => V(x, y, 0)), false, 'catmullrom', 0.5);
 add(new THREE.Mesh(new THREE.TubeGeometry(curve, 260, G.RF, 32, false), M.frame), CARA);
 const box = (R, z, mat, r = 1.2) => { const [x0, y0, x1, y1] = R; const m = add(new THREE.Mesh(new K.RBox(x1 - x0, y1 - y0, z, 3, r), mat), CARA); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); return m; };
-const NOSE = box(G.NOSE, 2 * G.RF, M.frame, 2.2); box(G.LIP, 2 * G.RF - 1, M.frame, 1.0);
+const NOSE = box(G.NOSE, 2 * G.RF, M.frame, 2.2); const LIPM = box([G.LIP[0], G.LIP[1], G.LIP[2], G.LIP[3] + 2], 2 * G.RF, M.frame, 1.0);   // lip hangs from the nose: one hook
 { const e = add(new THREE.Mesh(new THREE.SphereGeometry(G.RF, 32, 20), M.frame), CARA); e.position.set(20, 46, 0); }
 // hinge fork: two cheeks + seat bar + steel pin
 const H = G.H;
@@ -59,8 +66,10 @@ const GATE = new THREE.Group(); GATE.position.set(H[0], H[1], 0); CARA.add(GATE)
   for (const y of [0, G.GL]) { const s = add(new THREE.Mesh(new THREE.SphereGeometry(G.RG, 32, 20), M.gate), GATE); s.position.y = y; } }
 // rope (runs along local z through the carabiner)
 const ROPE = new THREE.Group(); CARA.add(ROPE);
-{ const c = new THREE.CatmullRomCurve3([V(-8, 330, -200), V(-5, 160, -150), V(-2, 42, -72), V(0, 0, -15), V(0, 0, 0), V(0, 0, 15), V(3, 42, 72), V(7, 170, 140), V(10, 340, 175)]);
-  add(new THREE.Mesh(new THREE.TubeGeometry(c, 240, G.RR, 24, false), M.rope), ROPE); }
+{ const c = new THREE.CatmullRomCurve3([V(-8, 330, -200), V(-5, 160, -150), V(-2, 42, -72), V(0, 0, -15), V(0, 0, 0), V(0, 0, 7)]);
+  add(new THREE.Mesh(new THREE.TubeGeometry(c, 240, G.RR, 24, false), M.rope), ROPE);
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(G.RR * 1.001, 48), new THREE.MeshStandardMaterial({ map: ropeCut, roughness: 0.9, emissive: 0xffffff, emissiveMap: ropeCut, emissiveIntensity: 0.18 }));
+  cap.position.set(0, 0, 7); ROPE.add(cap); }
 // sling loop round the narrow (hinge-end) bend, going up out of frame
 { const c = new THREE.CatmullRomCurve3([V(-4, -320, -6), V(-1, -78, -7), V(0, -60.5, -8.6), V(0, -50.8, -5.2), V(0, -48.6, 0), V(0, -50.8, 5.2), V(0, -60.5, 8.6), V(1, -78, 7), V(4, -320, 6)]);
   add(new THREE.Mesh(new THREE.TubeGeometry(c, 200, 2.6, 16, false), M.sling), CARA); }
@@ -75,14 +84,15 @@ const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
 let KK = null;
 function setScene(t) {
   const k = KK = kin(t); GATE.rotation.z = k[1] * D2R; ROPE.position.set(k[2], k[3], 0);
-  const gl = (t > T.pushA + 1.9 && t < T.slowB - 2.6) || (t > T.hkA + 0.4 && t < T.hkB) ? 0.45 : 0; K.glow(GATE, gl, 0x2f8cff);
-  K.glow(NOSE, (t >= T.pullB - 0.1 && t < T.tugB + 0.6) ? 0.55 : 0, 0x3dff7a);
+  { let jx = 0; for (const ts of [T.pullB, (T.tugA + T.tugB) / 2, T.tugB]) if (t >= ts && t < ts + 0.5) jx = 0.9 * Math.exp(-(t - ts) * 9) * Math.sin((t - ts) * 55); CARA.position.x = 3 + jx; }
+  const gl = (t > T.pushA + 1.9 && t < T.slowB - 2.6) || (t > T.hkA + 0.4 && t < T.hkB) ? 0.28 : 0; K.glow(GATE, gl, 0x2f8cff);
+  { const ng = (t >= T.pullB - 0.1 && t < T.tugB + 0.6) ? 0.55 : 0; K.glow(NOSE, ng, 0x3dff7a); K.glow(LIPM, ng, 0x3dff7a); }
   CARA.updateMatrixWorld(true); K.shoot(st, CAMK, t);
 }
 // ---------- camera ----------
 const ck = (t, p, dist, el, az) => [t, p[0], p[1], p[2], dist, el, az];
-const WIDE = [0, 22, 0], CLOSE = [-14, 6, 0];
-const CAMK = [ck(0, WIDE, 370, 5, 28), ck(T.cutA, WIDE, 370, 5, 28), ck(T.cutB + 0.2, CLOSE, 315, 4, 24), ck(T.ans, CLOSE, 315, 4, 24), ck(T.ans + 1.4, WIDE, 370, 5, 28), ck(LOOP, WIDE, 370, 5, 28)];
+const WIDE = [0, 4, 0], CLOSE = [2, 10, 0], HOOK = [0, 18, 0], END = [0, 30, 0];
+const CAMK = [ck(0, HOOK, 400, 6, 8), ck(T.cutIn - 0.001, HOOK, 400, 6, 8), ck(T.cutIn, WIDE, 380, 6, 8), ck(T.cutA, WIDE, 380, 6, 8), ck(T.cutB + 0.2, CLOSE, 320, 5, 7), ck(T.ans, CLOSE, 320, 5, 7), ck(T.ans + 1.4, END, 430, 6, 8), ck(LOOP - 0.25, END, 430, 6, 8), ck(LOOP, HOOK, 400, 6, 8)];
 // ---------- overlay ----------
 const LW = (x, y, z = 0) => S.toScreen(camera, V(x, y, z).applyMatrix4(CARA.matrixWorld));
 const GW = (x, y) => { const th = (KK ? KK[1] : 0) * D2R; return LW(H[0] + x * Math.cos(th) - y * Math.sin(th), H[1] + x * Math.sin(th) + y * Math.cos(th)); };   // point in the gate's own frame
@@ -98,15 +108,15 @@ function swingArc(g2, a, dir, color) {   // curved arrow round the gate tip: dir
   g2.translate(xb, yb); g2.rotate(an); g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(26, 0); g2.lineTo(-8, -22); g2.lineTo(-8, 22); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
 // 2D close-up bubble of the hinge (schematic, from the same numbers): gate end, pin, plunger, spring, seat bar
 function bubble(g2, a, t) {
-  if (a <= 0) return; const k = KK; const th = k[1] * D2R, s = k[4]; const cx = 770, cy = 760, R = 150, sc = 15;
+  if (a <= 0) return; const k = KK; const th = k[1] * D2R, s = k[4]; const cx = 460, cy = 1130, R = 185, sc = 17;
   const [hx, hy] = LW(H[0], H[1]);
-  g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.setLineDash([10, 8]); g2.beginPath(); g2.moveTo(hx, hy); g2.lineTo(cx - R * 0.8, cy - R * 0.6); g2.stroke(); g2.setLineDash([]);
+  g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.setLineDash([10, 8]); g2.beginPath(); g2.moveTo(hx, hy); g2.lineTo(cx + R * 0.85, cy + R * 0.5); g2.stroke(); g2.setLineDash([]);
   g2.beginPath(); g2.arc(cx, cy, R, 0, 7); g2.fillStyle = 'rgba(14,16,22,0.92)'; g2.fill(); g2.lineWidth = 6; g2.strokeStyle = '#ffffff'; g2.stroke(); g2.clip();
   // world view is rotated 180 deg: local (x,y) -> screen (cx - x*sc, cy + y*sc) about the pivot, pivot drawn 40 px above centre
-  const P = (x, y) => [cx - x * sc, cy - 40 + y * sc];
+  const P = (x, y) => [cx + x * sc, cy + 60 - y * sc];
   const GP = (x, y) => P(x * Math.cos(th) - y * Math.sin(th), x * Math.sin(th) + y * Math.cos(th));
   // seat bar
-  g2.fillStyle = '#2f6fe0'; const [sx0, sy0] = P(-8, -(G.H[1] - G.SEAT[3])); g2.fillRect(cx - 9 * sc, sy0, 18 * sc, 2.6 * sc);
+  g2.fillStyle = '#2f6fe0'; const [sx0, sy0] = P(-8, -(G.H[1] - G.SEAT[3])); g2.fillRect(cx - 9 * sc, sy0, 18 * sc, 2.6 * sc * 1);
   // gate (rod) in its own frame
   g2.fillStyle = '#c9ced5'; g2.beginPath(); const c0 = GP(-G.RG, 0), c1 = GP(-G.RG, 14), c2 = GP(G.RG, 14), c3 = GP(G.RG, 0); g2.moveTo(...c0); g2.lineTo(...c1); g2.lineTo(...c2); g2.lineTo(...c3);
   g2.arc(P(0, 0)[0], P(0, 0)[1], G.RG * sc, -th, Math.PI - th, false); g2.closePath(); g2.fill();
@@ -118,7 +128,7 @@ function bubble(g2, a, t) {
   g2.strokeStyle = '#b9bec4'; g2.lineWidth = 0.9 * sc; g2.beginPath(); g2.moveTo(...GP(E, -s)); g2.lineTo(...GP(E, top)); g2.stroke();
   // pin
   g2.fillStyle = '#7d848c'; g2.beginPath(); g2.arc(...P(0, 0), 1.6 * sc, 0, 7); g2.fill(); g2.restore();
-  g2.save(); g2.globalAlpha = a; S.outlined(g2, 'SPRING INSIDE', cx - 20, cy + R + 44, 46, sc2); g2.restore();
+  g2.save(); g2.globalAlpha = a; S.outlined(g2, 'SPRING INSIDE', cx, cy - R - 34, 48, sc2); g2.restore();
 }
 function overlay(t) {
   const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t);
@@ -126,18 +136,19 @@ function overlay(t) {
   const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans);
   const tipL = () => GW(0, G.GL + G.RG);
   if (s1) { const [rx, ry] = LW(k[2], k[3]); arrowC(g2, hard(t, T.pushA, T.pushB - 0.7), rx - 170, ry - 40, rx - 60, ry - 10, 26, '#ffffff');
-    S.tag(g2, hard(t, T.cutB, T.s2), 'ROPE', rx, ry, 150, 250, 52, '#ff7a6a');
+    S.tag(g2, hard(t, T.cutB, T.pushA + 1.8), 'ROPE (CUT VIEW)', rx, ry, 60, 250, 52, '#ff7a6a');
     S.tag(g2, hard(t, T.cutB + 0.4, T.s2), 'GATE', ...GW(-G.RG, G.GL * 0.55), -110, 0, 52, '#9cc7ff');
-    S.tag(g2, hard(t, T.cutB + 0.8, T.s2), 'NOSE', ...LW(24, 44), -120, 120, 52, '#ffffff');
+    S.tag(g2, hard(t, T.cutB + 0.8, T.pushA + 1.8), 'NOSE', ...LW(24, 44), -160, -90, 52, '#ffffff');
     S.tag(g2, hard(t, T.cutB + 1.2, T.s2), 'HINGE', ...LW(H[0], H[1], 6), -120, -40, 52, '#ffffff');
     swingArc(g2, hard(t, T.pushA + 1.9, T.pushB), 1, '#ffd21f'); }
   bubble(g2, hard(t, T.pushA + 1.6, T.s3 - 0.3), t);
   if (s2) { burst(g2, Math.max(0, 1 - Math.abs(t - 8.95 - 0.12) / 0.45), ...tipL());
-    S.tag(g2, t > 9.1 ? 1 : 0, 'CLICK: SHUT', ...tipL(), -60, 170, 54, '#ffd21f'); }
-  if (s3) { const [rx, ry] = LW(k[2], k[3]); arrowC(g2, hard(t, T.pullA - 0.3, T.tugB), rx - 30, ry - 10, rx - 150, ry + 30, 26, '#ffffff');
+    S.tag(g2, t > 9.1 ? 1 : 0, 'CLICK: SHUT', ...tipL(), -260, 40, 54, '#ffd21f'); }
+  if (s3) { const [rx, ry] = LW(k[2], k[3]); arrowC(g2, hard(t, T.pullA - 0.3, T.tugB), rx - 175, ry - 120, rx - 45, ry - 32, 26, '#ffffff');
+    if (t >= T.pullB - 0.05 && t < T.ans) { const [gx, gy] = GW(G.RG, G.GL * 0.72); arrowC(g2, 0.75 + 0.25 * Math.sin((t - T.pullB) * 9), gx + 14, gy, gx + 115, gy, 24, '#ff5a4a'); S.tag(g2, 1, 'PUSHES OUT', gx + 100, gy + 10, -90, 95, 50, '#ff8a7a'); }
     const ca = (t >= T.pullB - 0.1 && t < T.tugB + 0.6) ? 0.65 + 0.35 * Math.sin((t - T.pullB) * 10) : 0;
     if (ca > 0) { const [hx, hy] = LW(23, 36.2); g2.save(); g2.globalAlpha = ca; g2.strokeStyle = '#7dff9a'; g2.lineWidth = 8; g2.beginPath(); g2.arc(hx, hy, 38, 0, 7); g2.stroke(); g2.restore(); }
-    S.tag(g2, hard(t, T.pullB, T.ans), 'GATE HITS THE NOSE', ...LW(23, 36.2), 60, 260, 52, '#7dff9a');
+    S.tag(g2, hard(t, T.pullB, T.ans), 'GATE HITS THE NOSE', ...LW(23, 36.2), -60, -150, 52, '#7dff9a');
     if (t >= T.tugA && t < T.ans) { swingArc(g2, 1, -1, '#ff5a4a'); const [xx, xy] = GW(9, G.GL + 3); g2.save(); g2.strokeStyle = '#ff3b2e'; g2.lineWidth = 13; g2.lineCap = 'round';
       g2.beginPath(); g2.moveTo(xx - 30, xy - 30); g2.lineTo(xx + 30, xy + 30); g2.moveTo(xx + 30, xy - 30); g2.lineTo(xx - 30, xy + 30); g2.stroke(); g2.restore(); } }
   if (t < T.cutIn) { K.TXT.hook(g2, 1, 'CAN THE ROPE', 'GET OUT?', 112); const [cx, cy] = GW(0, G.GL * 0.6); K.TXT.circle(g2, 1, cx, cy, 70, [210, 190]);

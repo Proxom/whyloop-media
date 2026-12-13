@@ -12,3 +12,15 @@ Reviewer: the rope runs along z (out of the carabiner plane), so in perspective 
 step 3 shows no motion (the gate does not move, the rope hides the gate-nose contact); the nose lip is tiny and unlabelled; the spring bubble is too small; rope looks like a corrugated hose; nose/hinge blocks look toy-like; gate turns glassy while glowing.
 If ever retried: a flat 2D-readable concept (rope seen end-on as a circle, or a sling in the carabiner plane), a big labelled nose hook/keylock, and a visible outward push stopped by the nose.
 Media: wip/p108/carabiner_reel_v1.mp4 + carabiner_cover_v1.jpg kept only as a reference (not scheduled).
+
+## v2 (13 Dec 10:10 run ig-kind-gates-6xzsxq-1010-13dec): rebuilt once from the 9 Dec reviewer list (11 Dec lesson) - SCHEDULED 15 Dec 2026 17:00
+Changes: carabiner upright (CARA unrotated: hinge at the bottom, nose + rope at the top, sling down); the rope's front strand is CUT AWAY at z=+7 with a section face (red sheath ring + white core, label ROPE (CUT VIEW)) and the back strand rises behind the carabiner, so the rope reads as an end-on circle and can never look like it crosses the gate; camera near face-on (az 7-8 deg);
+finer, low-contrast rope weave + sheen (no corrugated hose); gate glow 0.45 -> 0.28 (no glassy metal); spring bubble bigger (R 185) inside the basket next to the hinge; VO "hinge at the top" -> "at the bottom".
+Step 3 has real motion: two tugs (rope eases 3.5 mm off and slams back), the carabiner jolts on each hit, low thumps on each hit, red PUSHES OUT arrow.
+v2 fresh review (13 Dec ~10:27): visual 5 (5/5/5/5/4/4), clarity PASS (14yo yes, marginal: step 3 showed no gate motion, lip looked like a floating cube) -> rule B band 5: ONE fix pass, no re-score:
+  (1) nose + lip = one inverted-L hook (NOSE [14.5,36.2,31.5,47], LIP [27.3,29.4,31.5,36.2] joined); the gate has drawn-bigger play: the rope pulled from inside swings it OUT to -2.44 deg until the tip hits the lip (kin: outward solver + TH_MIN, spring returns it), at 15.0 / 16.0 / 17.0 s, lip + nose glow green; first comment says the play is drawn bigger;
+  (2) NOSE / ROPE tags only 3.3-5.4 s (off the rope entry point), PULL tag removed (step 3 declutter);
+  (3) hook + end framing lower (HOOK / END camera targets) so the title and the answer card no longer cover the nose.
+Not fixed (noted): flat lighting / beige wall (kit-level), cut rope end reads as a stub, end card static for ~4 s.
+HARD GATE v2: 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 22.5 s, -15.1 LUFS, TP -3.0 dBTP, HP4k gap 20.0 dB, no black ends, kin.py PASS, spelling flags justified (howitworks/hq/whyloop handle+hashtag, keylock term, kg/kN units, Petzl brand).
+Render: node tools/render/render.js posts/p108/scene.html <frames> 30 1 0 675 0.75 0 0 1 1080 1920 1 (~0.43 s/frame, 4.8 min); encode.sh <frames> posts/p108/mix.wav media/p108/carabiner_reel_v2.mp4 22.5 30; cover = 1.0 s frame.
