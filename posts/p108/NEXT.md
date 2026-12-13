@@ -13,7 +13,7 @@ step 3 shows no motion (the gate does not move, the rope hides the gate-nose con
 If ever retried: a flat 2D-readable concept (rope seen end-on as a circle, or a sling in the carabiner plane), a big labelled nose hook/keylock, and a visible outward push stopped by the nose.
 Media: wip/p108/carabiner_reel_v1.mp4 + carabiner_cover_v1.jpg kept only as a reference (not scheduled).
 
-## v2 (13 Dec 10:10 run ig-kind-gates-6xzsxq-1010-13dec): rebuilt once from the 9 Dec reviewer list (11 Dec lesson) - SCHEDULED 15 Dec 2026 17:00
+## v2 (13 Dec 10:10 run ig-kind-gates-6xzsxq-1010-13dec): rebuilt once from the 9 Dec reviewer list (11 Dec lesson) - SCHEDULED 15 Dec 2026 17:00 (Metricool 466087786, PENDING)
 Changes: carabiner upright (CARA unrotated: hinge at the bottom, nose + rope at the top, sling down); the rope's front strand is CUT AWAY at z=+7 with a section face (red sheath ring + white core, label ROPE (CUT VIEW)) and the back strand rises behind the carabiner, so the rope reads as an end-on circle and can never look like it crosses the gate; camera near face-on (az 7-8 deg);
 finer, low-contrast rope weave + sheen (no corrugated hose); gate glow 0.45 -> 0.28 (no glassy metal); spring bubble bigger (R 185) inside the basket next to the hinge; VO "hinge at the top" -> "at the bottom".
 Step 3 has real motion: two tugs (rope eases 3.5 mm off and slams back), the carabiner jolts on each hit, low thumps on each hit, red PUSHES OUT arrow.

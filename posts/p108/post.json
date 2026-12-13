@@ -48,12 +48,14 @@
   "https://www.petzl.com/US/en/Sport/Examples-of-dangerous-carabiner-loading-",
   "https://blog.weighmyrack.com/gate-types-for-non-locking-carabiners"
  ],
- "status": "ready",
+ "status": "scheduled",
  "mediaUrls": [
   "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p108/carabiner_reel_v2.mp4"
  ],
  "cover": "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p108/carabiner_cover_v2.jpg",
  "visualScore": 5,
  "clarity": "PASS (14yo yes)",
- "qualityAudit": "HARD GATE PASS 13 Dec: 1080x1920 30fps H.264 yuv420p + AAC, 22.5 s, -15.1 LUFS, TP -3.0, HP4k gap 20.0 dB, no black first/last frame, kin.py PASS (rope never in gate/frame/nose/lip; gate never in frame/nose/lip; gate moves only with rope contact), facts from recorded sources (Wikipedia Carabiner, Fire Engineering, Climbing, Petzl), spellcheck flags justified, safe zones: text inside; 6 stills + 0.5 s frame checked by eye."
+ "qualityAudit": "HARD GATE PASS 13 Dec: 1080x1920 30fps H.264 yuv420p + AAC, 22.5 s, -15.1 LUFS, TP -3.0, HP4k gap 20.0 dB, no black first/last frame, kin.py PASS (rope never in gate/frame/nose/lip; gate never in frame/nose/lip; gate moves only with rope contact), facts from recorded sources (Wikipedia Carabiner, Fire Engineering, Climbing, Petzl), spellcheck flags justified, safe zones: text inside; 6 stills + 0.5 s frame checked by eye.",
+ "metricoolPostId": 466087786,
+ "scheduledAt": "2026-12-15T17:00:00 Europe/London"
 }
