@@ -1,0 +1,37 @@
+[
+ {
+  "i": 0,
+  "text": "Why doesn't a kickstand fall down while you ride?",
+  "dur": 2.304
+ },
+ {
+  "i": 1,
+  "text": "A spring pulls the leg up. Its pull runs above the pivot, so bumps can't drop it.",
+  "dur": 4.501
+ },
+ {
+  "i": 2,
+  "text": "Kick it down. The spring stretches, and its pull moves toward the pivot.",
+  "dur": 3.648
+ },
+ {
+  "i": 3,
+  "text": "Dead center.",
+  "dur": 0.896
+ },
+ {
+  "i": 4,
+  "text": "Push it past. Snap!",
+  "dur": 1.387
+ },
+ {
+  "i": 5,
+  "text": "Now the same spring pulls it down, so it stays down.",
+  "dur": 2.837
+ },
+ {
+  "i": 6,
+  "text": "One spring. Above the pivot, it holds up. Below, it holds down.",
+  "dur": 3.733
+ }
+]
