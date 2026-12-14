@@ -1,4 +1,4 @@
-# p114 bike kickstand "WHY DOESN'T IT / FALL DOWN?" - track A (Kokoro af_heart) - group V - target slot 16 Dec 2026 17:00 (run ig-kind-gates-7mphx9-1009-14dec)
+# p114 bike kickstand "WHY DOESN'T IT / FALL DOWN?" - track A (Kokoro af_heart) - group V - target slot 16 Dec 2026 17:00 (run ig-kind-gates-7mphx9-1009-14dec) - SCHEDULED
 topic key: kickstand (synonyms: bike kickstand, side stand, prop stand, over-center / toggle spring) - not in learnings/topics-used.md (checked 91 table lines + not-published + in-progress lists).
 Principle: an always-stretched spring between the frame bracket (anchor A) and a tab on the leg (hook B); its torque on the leg flips sign when the line A-B crosses the pivot P (dead center, spring longest), so it holds the leg up (line above P) and down (line below P).
 Numbers (model): P (95,-22) mm from the bottom bracket, leg 290 mm, up 4 deg / down -75 deg / dead center -35.5 deg; anchor 50 mm @160 deg, tab 38 mm @ leg+15.5 deg; spring 82.9 -> 88.0 -> 82.9 mm; pull line +14.6 / -14.6 mm from the pivot.
@@ -8,4 +8,8 @@ Rebuild: python3 kin.py; <venv>/python vo.py <ttsdir: model_q8.onnx = kokoro-v1.
 Render: node tools/render/render.js wip/p114/scene.html <frames> 30 1 0 726 0.75 0 0 1 1080 1920 1 (~0.42 s/frame, 5 min); tools/render/encode.sh <frames> wip/p114/mix.wav media/p114/kickstand_reel.mp4 24.2 30; cover = 1.15 s frame.
 HARD GATE v1: 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 24.2 s, -15.1 LUFS, TP -3.0 dBTP, HP4k gap 20.5 dB, no black ends (first frame luma 97), kin.py PASS, spelling flags only handle/hashtag (howitworks, hq, whyloop).
 Facts: Wikipedia Kickstand + US 1,584,096 + US 4,241,933 (verified via search excerpts; direct page fetch blocked by the session network).
-Left: fresh clarity + visual review -> rule B -> schedule 16 Dec 17:00.
+v1 fresh review (14 Dec ~10:30): visual 5.5 (6/4/5/6/6/5), clarity YES (marginal: snap too fast after two camera cuts, no line in the recap, SPRING tag under PULL ABOVE THE PIVOT, LEG/KICK leaders off-screen, spring coils through the pivot bolt, foot cap tinted blue).
+Rule B band 5: ONE fix pass, no re-score: spring plane z 92 -> 106 (clear of the bolt head), SPRING tag ends before the pull-line tag, LEG/KICK/BUMPS/SPRING STRETCHES leaders on in-frame points, DEAD CENTER + SLOW MOTION tags moved off the action,
+step 3 camera move finishes before the push (nudge 14.35-14.52, snap 14.55-15.0), pull line + turn arrow also in the recap, no leg tint, spring glow lower, light pool off (no two-tone wall), softer floor blotches.
+Not fixed (noted): environment still simple (no tyre tread / cassette / chain), hook shows the leg falling under a 'why doesn't it fall down' question.
+HARD GATE v1.1 (final): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 24.2 s, -15.1 LUFS, TP -3.0 dBTP, HP4k gap 20.5 dB, first/last frame luma 85/116, kin.py PASS, spelling flags only handle/hashtag.

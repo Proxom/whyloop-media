@@ -8,7 +8,7 @@ import json, math
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
 T = dict(vo0=0.1, hkA=0.3, hkB=0.85, hkC=1.07, cutIn=2.0, s1=2.05, camA=2.0, camB=3.0, vo1=2.6, bumps=[5.6, 6.2, 6.8], s2=7.4, vo2=7.7, pushA=8.0, pushB=12.6,
-         vo3=12.75, s3=14.0, vo4=14.1, nudA=14.1, nudB=14.55, snapA=14.6, snapB=15.0, vo5=15.6, ans=18.6, vo6=18.75, upA=22.6, upB=23.15, upC=23.4)
+         vo3=12.75, s3=14.0, vo4=14.1, nudA=14.35, nudB=14.52, snapA=14.55, snapB=15.0, vo5=15.6, ans=18.6, vo6=18.75, upA=22.6, upB=23.15, upC=23.4)
 LOOP = 24.2
 starts = [T[f'vo{i}'] for i in range(7)]; nxt = starts[1:] + [LOOP - 0.5]
 for i in range(7): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
