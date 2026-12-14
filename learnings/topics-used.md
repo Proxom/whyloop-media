@@ -94,6 +94,7 @@ Update this file every time a video is scheduled.
 | 2026-12-13 17:00 | p111 | Why does a caulk gun only push forward | caulk gun | caulking gun, sealant gun, silicone gun, gripping/friction plate drive + release plate (scheduled 11 Dec 10:13 run, Metricool 463741418) |
 | 2026-12-14 17:00 | p109 | How does a hole punch cut a perfect circle | hole punch | paper punch, hole puncher, punch and die, chad (pin shears paper against a die hole; scheduled 12 Dec 10:10 run, Metricool 465041553) |
 | 2026-12-15 17:00 | p108 | Can the rope get out of a carabiner | carabiner gate | carabiner, karabiner, snap link, climbing clip, spring-gate hook (gate opens only inward, nose stops it; v2 rebuilt 13 Dec 10:10 run, Metricool 466087786) |
+| 2026-12-16 17:00 | p114 | Why doesn't a kickstand fall down while you ride | kickstand | bike kickstand, side stand, prop stand, over-center / toggle spring (scheduled 14 Dec 10:09 run, Metricool 467451538) |
 
 Not published (never count as used, but do not re-pitch without a new concept): p023 ratchet-and-pawl, p025 differential, p030 ball bearing alt, p031 Geneva 3D, p033 scissor lift, p042b combination lock alt, p047/p063 stapler, p055 door latch, p057 gas cap, p061 bike quick release.
 

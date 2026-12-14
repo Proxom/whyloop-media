@@ -13,3 +13,5 @@ Rule B band 5: ONE fix pass, no re-score: spring plane z 92 -> 106 (clear of the
 step 3 camera move finishes before the push (nudge 14.35-14.52, snap 14.55-15.0), pull line + turn arrow also in the recap, no leg tint, spring glow lower, light pool off (no two-tone wall), softer floor blotches.
 Not fixed (noted): environment still simple (no tyre tread / cassette / chain), hook shows the leg falling under a 'why doesn't it fall down' question.
 HARD GATE v1.1 (final): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 24.2 s, -15.1 LUFS, TP -3.0 dBTP, HP4k gap 20.5 dB, first/last frame luma 85/116, kin.py PASS, spelling flags only handle/hashtag.
+
+SCHEDULED 16 Dec 2026 17:00 Europe/London, Metricool 467451538 (PENDING), media https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p114/kickstand_reel.mp4 (md5 checked on the plain raw URL before scheduling).
