@@ -7,3 +7,10 @@ Look (from the p111 review): the knife lies flat on cardboard (ground + shadows)
 Rebuild: <venv>/python vo.py <ttsdir> vo; python3 kin.py; <venv>/python audio.py; bash master_p112.sh vo_stem.wav bed_stem.wav mix.wav 4 -5 -15; <venv>/python mkpost.py
 Render: node tools/render/render.js wip/p112/scene.html <frames> 30 1 0 672 0.75 0 0 1 1080 1920 1 (~0.6 s/frame, ~7 min); encode.sh <frames> wip/p112/mix.wav media/p112/knife_reel.mp4 22.4 30; cover = 1.0 s frame.
 RESULT (10 Dec 10:42 fresh review): visual 3 (stills 4/4/3/5/3/3), clarity NO -> rule B -> NOT scheduled. Reviewer: tooth and blade never read as one moving part (orange lock vs grey holder look separate), the push-back step is a still picture (no blade pushed + stopped), subject small in the medium/answer shots (60 % empty cardboard), flat toy-plastic look, PRESS label over the step text. Media kept in media/p112 only as reference (not posted).
+
+## v2 (15 Dec 2026, run ig-kind-gates-pw9j19-1010-15dec) - FAIL again, NOT scheduled, DROP the topic
+Rebuilt once from the 10 Dec reviewer list (learnings rule 5): holder painted like the lock (one moving part), real push-back (tooth 4 mm in a 7 mm notch, 1.5 mm back onto the notch wall + jolt x3, 'GAP (DRAWN BIGGER)'), closer cameras, PRESS tag off the step title, darker cut faces, new VO.
+kin.py PASS, HARD GATE technical PASS (1080x1920 30 fps H.264, AAC, 23.2 s, -15.0 LUFS, -3.0 dBTP, HP4k gap 19.8 dB). Previous version kept in archive/v1.
+Fresh review: visual 4 (4.5/4/4/3.5/4.5/4.5), clarity NO. Reviewer: flat primitive look; the notch wall is hidden behind the lock stem in a top view, so the 1.5 mm push-back reads as a pulsing arrow only; the tooth looks like a separate spring-mounted part (the spring sits between it and the holder); blade never shown sticking out of the knife; press drop only a few pixels; striped z-fighting on the red rail.
+Rule B (4 or lower after the one redo) -> concept wrong in this top cut view. Only retry with a side section view (tooth between two visible notch walls) and a real knife exterior; otherwise drop.
+v2 video (not posted): session scratchpad only.

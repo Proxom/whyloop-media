@@ -1,0 +1,140 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p115 safety pin "WHY DOESN'T IT / POP OPEN?" (group E, track A). Built from kit/kit.js. Units mm.
+// The pin lies flat on denim: PIN group rotated so pin-local z (off the fabric) = world up, pin-local y (pin arm side) = world -z (screen up for a top camera).
+// kin.json rows: [t, yt, zt, shot, push, jolt]. Macro shots cut the hood above pin-local z 0.25 (the lip is drawn as a dashed outline).
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK;
+const st = K.makeKit({ fov: 30, bg: 0x1c2533, envIntensity: 1.15, near: 1, far: 8000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const M = {
+  wire: phys({ color: 0xe9ecf0, metalness: 1, roughness: 0.16, envMapIntensity: 1.5 }),
+  hood: phys({ color: 0xcfd4db, metalness: 1, roughness: 0.3, envMapIntensity: 1.3, bumpMap: K.grainTex(5, 14), bumpScale: 0.02 }),
+};
+// ---------- denim ----------
+const denim = (() => { const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d'); g.fillStyle = '#2e4870'; g.fillRect(0, 0, 1024, 1024);
+  g.lineWidth = 2; for (let k = -1024; k < 2048; k += 6) { g.strokeStyle = `rgba(${Math.random() < 0.5 ? '20,35,60' : '120,150,190'},${0.05 + Math.random() * 0.06})`; g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 1024 * 0.55, 1024); g.stroke(); }
+  for (let i = 0; i < 14000; i++) { g.fillStyle = `rgba(${Math.random() < 0.6 ? '200,215,235' : '10,20,40'},${Math.random() * 0.10})`; g.fillRect(Math.random() * 1024, Math.random() * 1024, 1 + Math.random() * 4, 1 + Math.random() * 2); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 8; return t; })();
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), phys({ map: denim, roughness: 0.95, bumpMap: denim, bumpScale: 0.12 })); m.rotation.x = -Math.PI / 2; m.position.y = G.FAB - 0.05; m.receiveShadow = true; scene.add(m); }
+// ---------- section (hood only): keep world y <= 0.25 ----------
+const SECT = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+const CAPS = [];
+const capMat = new THREE.MeshBasicMaterial({ color: 0x9a1d17, side: THREE.BackSide, clippingPlanes: [SECT] });
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const PIN = new THREE.Group(); PIN.rotation.x = -Math.PI / 2; scene.add(PIN);
+// ---------- one wire: hood end -> clasp arm -> coil (1.5 turns, clockwise, z -0.45 -> 0.45) ----------
+{ const pts = []; const R = G.COIL_R;
+  for (let i = 0; i <= 40; i++) { const x = 37.6 - 37.6 * i / 40; pts.push(V(x, G.ARM_Y, G.ARM_Z)); }
+  for (let i = 1; i <= 90; i++) { const u = i / 90, a = -Math.PI / 2 - u * 3 * Math.PI; pts.push(V(R * Math.cos(a), R * Math.sin(a), G.ARM_Z + (G.C0[2] - G.ARM_Z) * u)); }
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+  add(new THREE.Mesh(new THREE.TubeGeometry(curve, 400, G.R, 14), M.wire), PIN); }
+// pin arm: cylinder C0 -> tip - 2.6 + cone point
+const ARM = new THREE.Group(); PIN.add(ARM);
+const armCyl = add(new THREE.Mesh(new THREE.CylinderGeometry(G.R, G.R, 1, 16), M.wire), ARM);
+const armTip = add(new THREE.Mesh(new THREE.ConeGeometry(G.R, 2.6, 16), M.wire), ARM);
+add(new THREE.Mesh(new THREE.SphereGeometry(G.R, 16, 12), M.wire), PIN).position.set(...G.C0);
+function placeArm(y, z) { const C0 = V(...G.C0); const xt = Math.sqrt(G.L * G.L - (y - C0.y) ** 2 - (z - C0.z) ** 2); const tip = V(xt, y, z); const dir = tip.clone().sub(C0).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir); const Lc = G.L - 2.6;
+  armCyl.scale.set(1, Lc, 1); armCyl.quaternion.copy(q); armCyl.position.copy(C0.clone().addScaledVector(dir, Lc / 2));
+  armTip.quaternion.copy(q); armTip.position.copy(C0.clone().addScaledVector(dir, Lc + 1.3)); return tip; }
+// ---------- clasp hood (sheet metal), cross-section constant over x 31..38.5 ----------
+const HOOD = new THREE.Group(); PIN.add(HOOD);
+const hoodMat = M.hood.clone(); hoodMat.clippingPlanes = [SECT];
+function slab(x0, x1, y0, y1, z0, z1) { const g = new K.RBox(x1 - x0, y1 - y0, z1 - z0, 2, 0.12); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  add(new THREE.Mesh(g, hoodMat), HOOD); const c = new THREE.Mesh(g, capMat); c.userData.cap = true; HOOD.add(c); CAPS.push(c); }
+{ const [x0, x1] = G.HX; const e = G.END[0];
+  for (const r of [G.BASE, G.ROOF, G.BOT, G.LIP]) slab(x0, x1, r[0], r[1], r[2], r[3]);
+  slab(e, x1, G.BASE[0], G.ROOF[1], -1.2, 1.3); }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(18, 0, 0), 60, { key: 2.2, rim: 1.6, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+{ const sun = new THREE.DirectionalLight(0xfff2de, 1.1); sun.position.set(-60, 220, 90); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -45; c.right = c.top = 45; c.near = 10; c.far = 600; sun.shadow.bias = -0.0004; sun.target.position.set(18, 0, 0); scene.add(sun, sun.target);
+  scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x203048, 0.5)); }
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[3] !== b[3]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const CUT = (t) => (t >= T.p2B + 0.25 && t < T.ans) ? 1 : 0;   // macro / medium shots: hood cut open
+let KK = null, TIP = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, y, z, shot, push, j] = k;
+  PIN.position.z = -(j || 0);   // jolt along pin-local y
+  TIP = placeArm(y, z);
+  const cut = CUT(t); SECT.constant = cut ? 0.25 : 1e4; for (const c of CAPS) c.visible = !!cut;
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera (targets in pin-local x, y -> world [x, 0, -y]) ----------
+const ck = (t, p, dist, el, az) => [t, p[0], 0, -p[1], dist, el, az];
+const HK = [27, 7], WIDE = [18, 5], HOODV = [34.2, 0.6], MEDV = [30, 3];
+const CAMK = [ck(0, HK, 110, 70, 0), ck(T.cutIn - 0.01, HK, 104, 70, 0),
+  ck(T.cutIn, WIDE, 175, 62, -10), ck(T.s2 - 0.01, WIDE, 160, 64, -8),
+  ck(T.s2, MEDV, 95, 66, 0), ck(T.p2B + 0.24, MEDV, 92, 66, 0), ck(T.p2B + 0.25, HOODV, 48, 60, -18), ck(T.s4 - 0.01, HOODV, 46, 60, -18),
+  ck(T.s4, MEDV, 88, 68, 0), ck(T.ans - 0.01, MEDV, 86, 68, 0), ck(T.ans, [20.5, 5], 165, 64, -8), ck(LOOP, [20.5, 5], 158, 64, -8)];
+// ---------- overlay ----------
+const scP = (x, y, z = 0) => K.screenOf(st, PIN, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function rings(g2, a, pts, color = '#7dff9a', r = 30) { if (a <= 0) return; for (const [x, y] of pts) { g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#0b2a12'; g2.lineWidth = 14; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = 8; g2.stroke(); g2.restore(); } }
+function burst(g2, a, x, y, r0 = 50, r1 = 85) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function lipOutline(g2, a) { if (a <= 0) return; const z = G.LIP[3], [x0, x1] = G.HX, [y0, y1] = [G.LIP[0], G.LIP[1]]; const p = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => scP(x, y, z));
+  g2.save(); g2.globalAlpha = a; g2.setLineDash([16, 12]); g2.lineWidth = 6; g2.strokeStyle = '#ffd21f'; g2.shadowColor = 'rgba(0,0,0,0.7)'; g2.shadowBlur = 8; g2.beginPath(); p.forEach(([x, y], i) => i ? g2.lineTo(x, y) : g2.moveTo(x, y)); g2.closePath(); g2.stroke(); g2.restore(); return p; }
+const big = (g2, text, color, y = 1380, size = 70) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, y, z, shot, push] = k; const tip = TIP || placeArm(y, z);
+  K.TXT.flash(g2, 0.55 * Math.max(0, 1 - Math.abs(t - T.cutIn) / 0.09)); K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - (T.p2B + 0.25)) / 0.09));
+  K.TXT.flash(g2, 0.35 * Math.max(0, 1 - Math.abs(t - T.s4) / 0.09)); K.TXT.flash(g2, 0.35 * Math.max(0, 1 - Math.abs(t - T.ans) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans);
+  const P = scP(tip.x - 1.0, tip.y, tip.z), mid = scP(tip.x * 0.55, G.C0[1] + (tip.y - G.C0[1]) * 0.55, G.C0[2] + (tip.z - G.C0[2]) * 0.55);
+  const roof = scP(tip.x - 0.8, G.ROOF[0], 0.1), hoodC = scP(34.7, 0.2, 0.5), coil = scP(0, 0, 0.5);
+  const downA = (a) => arrowC(g2, a, P[0], P[1] - 210, P[0], P[1] - 40, 26, '#ffffff');
+  const springUp = (a, p = mid) => arrowC(g2, a, p[0] + 60, p[1] + 60, p[0] + 60, p[1] - 120, 24, '#ffd21f');
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, "WHY DOESN'T IT", 'POP OPEN?', 112); K.TXT.circle(g2, t > 0.3 ? 1 : 0, hoodC[0], hoodC[1], 110, [-240, 240]);
+    arrowC(g2, hard(t, H.pA - 0.1, H.pB), P[0] + 80, P[1] - 60, P[0] + 14, P[1] - 12, 22, '#ffffff'); burst(g2, Math.max(0, 1 - Math.abs(t - H.rB) / 0.3), roof[0], roof[1]);
+    arrowC(g2, hard(t, H.tug - 0.25, H.tug + 0.35), mid[0], mid[1] + 40, mid[0], mid[1] - 150, 24, '#ffffff'); }
+  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'COIL = SPRING', ...coil, 40, -210, 54, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 0.5, T.s2), 'CLASP', ...hoodC, -60, 190, 54, '#ffffff');
+    S.tag(g2, hard(t, T.s1 + 0.8, T.p1A - 0.2), 'POINT', ...P, -120, -160, 54, '#ffffff');
+    downA(push > 0.5 ? 1 : 0); if (push > 0.5 && t > T.p1A) S.tag(g2, 1, 'PUSH', P[0], P[1] - 210, 120, -30, 50, '#ffffff');
+    springUp(t > T.r1 - 0.05 ? 1 : 0); if (t > T.r1) big(g2, 'IT SPRINGS BACK UP', '#ffd21f'); }
+  const lip = CUT(t) && (s2 || s3 || s4);
+  if (s2) { downA(hard(t, T.p2A - 0.2, T.p2B + 0.2)); if (t < T.p2B + 0.25 && t > T.p2A - 0.2) S.tag(g2, 1, 'PUSH DOWN', P[0], P[1] - 120, -150, 90, 50, '#ffffff');
+    if (lip) { const p = lipOutline(g2, 1); S.tag(g2, 1, 'LIP (CUT AWAY)', (p[2][0] + p[3][0]) / 2, (p[2][1] + p[3][1]) / 2, -40, -170, 50, '#ffd21f');
+      S.tag(g2, hard(t, T.p2B + 0.4, T.tkA), 'BELOW THE LIP', ...P, -100, 200, 50, '#ffffff');
+      const tk = hard(t, T.tkA - 0.25, T.tkB + 0.3); if (tk) { arrowC(g2, 1, P[0] + 40, P[1] - 150, P[0] + 6, P[1] - 30, 26, '#ffffff'); S.tag(g2, 1, 'TUCK IN', P[0] + 40, P[1] - 150, 100, -60, 50, '#ffffff'); } } }
+  if (s3) { const p = lipOutline(g2, 1); springUp(hard(t, T.relA - 0.4, T.relB + 0.5), scP(tip.x - 6, tip.y, 0.3)); burst(g2, Math.max(0, 1 - Math.abs(t - T.relB) / 0.35), roof[0], roof[1]);
+    if (t > T.relB) { rings(g2, 0.9, [roof]); S.tag(g2, 1, 'ROOF', ...roof, -150, -150, 52, '#7dff9a'); S.tag(g2, 1, 'LIP ABOVE IT', (p[1][0] + p[2][0]) / 2, (p[1][1] + p[2][1]) / 2 + 20, 30, 200, 48, '#ffd21f'); big(g2, 'CLICK: IN THE HOOD', '#7dff9a'); } }
+  if (s4) { lipOutline(g2, 0.8); const on = [T.tug1, T.tug2, T.tug3].some(a => t >= a - 0.35 && t < a + 0.3) ? 1 : (t > T.tug1 - 0.35 ? 0.45 : 0);
+    arrowC(g2, on, mid[0], mid[1] + 60, mid[0], mid[1] - 170, 26, '#ffffff'); if (t > T.tug1 - 0.35) S.tag(g2, 1, 'PULL UP', mid[0], mid[1] - 170, -150, -40, 50, '#ffffff');
+    for (const a of [T.tug1, T.tug2, T.tug3]) burst(g2, Math.max(0, 1 - Math.abs(t - a) / 0.3), roof[0], roof[1], 40, 70);
+    rings(g2, t > T.tug1 ? 0.75 + 0.25 * Math.sin((t - T.tug1) * 10) : 0.6, [roof]); S.tag(g2, 1, 'ROOF STOPS IT', ...roof, -170, -160, 50, '#7dff9a');
+    if (t > T.tug2 - 0.1) big(g2, "IT CAN'T GO UP", '#7dff9a'); }
+  K.TXT.step(g2, s1, 1, 'THE COIL IS A SPRING', 60);
+  K.TXT.step(g2, s2, 2, 'PUSH DOWN, TUCK IT IN', 60);
+  K.TXT.step(g2, s3, 3, 'LET GO: IT SPRINGS UP', 60);
+  K.TXT.step(g2, s4, 4, 'PULL UP? THE ROOF STOPS IT', 58);
+  if (t >= T.ans) { const yy = 470; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    const L2 = t < T.oA - 0.3 ? ['THE SPRING HOLDS IT SHUT', 'TO OPEN: PUSH DOWN FIRST'] : ['TO OPEN: PUSH DOWN FIRST', 'THEN IT SPRINGS OPEN'];
+    S.outlined(g2, L2[0], S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, L2[1], S.CX, yy + 85, 62, '#ffd21f'); g2.restore();
+    downA(hard(t, T.oA - 0.2, T.lfA)); if (t >= T.lfA - 0.1 && t < T.orA) { arrowC(g2, 1, P[0] - 10, P[1] + 10, P[0] + 70, P[1] - 90, 22, '#ffffff'); S.tag(g2, 1, 'SLIDE OUT', P[0] + 70, P[1] - 90, 60, -70, 50, '#ffffff'); }
+    springUp(hard(t, T.orA - 0.05, T.orB + 0.6)); }
+  if (t >= LOOP - 1.4) { const tx = 'FOLLOW → A NEW MACHINE EVERY DAY'; g2.save(); g2.font = '44px Anton'; const w = g2.measureText(tx).width + 44; S.rrect(g2, S.CX - w / 2, 1395 - 34, w, 68, 16); g2.fillStyle = 'rgba(12,14,20,0.86)'; g2.fill(); g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.stroke(); g2.fillStyle = '#fff'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(tx, S.CX, 1397); g2.restore(); }
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

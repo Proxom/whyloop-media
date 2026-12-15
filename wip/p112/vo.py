@@ -4,13 +4,13 @@ from kokoro_onnx import Kokoro
 TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "What locks a utility knife blade?",
- "Inside, a spring pushes a little tooth up into a notch.",
- "Press the button, and the tooth drops out, so the blade can slide.",
+ "The blade holder carries a little tooth. A spring pushes it up into a notch.",
+ "Press the button: the tooth drops out, and the blade can slide.",
  "Let go, and the spring snaps it into the next notch.",
- "When you cut, the blade gets pushed back, but the notch wall stops the tooth.",
+ "When you cut, the blade is pushed back. But the tooth hits the notch wall, and stops.",
  "A tooth in a notch. The blade can't move.",
 ]
-k = Kokoro(f'{TTS}/model_q8.onnx', f'{TTS}/voices.npz')
+k = Kokoro(f'{TTS}/kokoro-v1.0.int8.onnx', f'{TTS}/voices-v1.0.bin')
 info = []
 for i, L in enumerate(LINES):
     s, sr = k.create(L, voice='af_heart', speed=1.12, lang='en-us')

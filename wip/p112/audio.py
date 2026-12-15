@@ -1,4 +1,4 @@
-# p112 audio (utility knife, track A): Kokoro VO + soft music bed + soft LOW thumps on the real events (tooth snaps into a notch, button press), a low rub while the blade slides.
+# p112 audio v2 (utility knife, track A): Kokoro VO + soft music bed + soft LOW thumps on the real events (tooth snaps into a notch, button press), a low rub while the blade slides.
 # No hiss, no clicks, no bells, no tones above ~1.5 kHz.
 import json, wave, numpy as np, soundfile as sf
 G = json.load(open('geom.json')); SR = 48000; DUR = G['LOOP']; N = int(SR * DUR); rng = np.random.default_rng(1112)
@@ -28,7 +28,8 @@ for c in [T['s1'], T['s2'], T['s3'], T['s4'], T['ans']]: put(tock(200), c, gain=
 H = G['HOOK']
 put(tock(240), H['pB'], gain=0.25); n = int((H['sB'] - H['sA']) * SR); put(bandnoise(n, 70, 300) * np.sin(np.linspace(0, np.pi, n)) ** 0.7, H['sA'], gain=0.35); put(thump(120), H['rB'], gain=0.6); put(tock(280), H['rB'], gain=0.35)
 put(tock(240), T['pressB'], gain=0.25); n = int((T['slideB'] - T['slideA']) * SR); put(bandnoise(n, 70, 300) * np.sin(np.linspace(0, np.pi, n)) ** 0.7, T['slideA'], gain=0.35)
-put(thump(120), T['relB'], gain=0.65); put(tock(280), T['relB'], gain=0.4); put(thump(95), T['tug'] + 0.2, gain=0.45)
+put(thump(120), T['relB'], gain=0.65); put(tock(280), T['relB'], gain=0.4); n = int(0.14 * SR); put(bandnoise(n, 70, 260) * np.sin(np.linspace(0, np.pi, n)), T['tug'], gain=0.25)
+for tt, g in [(T['tug'] + 0.14, 0.7), (T['tug2'], 0.55), (T['tug3'], 0.5)]: put(thump(95), tt, gain=g); put(tock(220), tt, gain=0.22)   # tooth hits the notch wall
 def note(m): return 440 * 2 ** ((m - 69) / 12)
 chords = [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]] * 2; seg = DUR / 8; mus = np.zeros(N)
 for ci, ch in enumerate(chords):
