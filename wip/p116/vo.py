@@ -4,7 +4,7 @@ from kokoro_onnx import Kokoro
 TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "Why does the hood only pop up this far?",
- "Pull the lever inside the car, and the main latch lets go. A spring pops the hood up.",
+ "Pull the handle inside the car, and the main latch lets go. A spring pops the hood up.",
  "But a second hook catches it, under this ledge.",
  "Because if the main latch ever let go while you drive, the wind could throw the hood up over your windshield. The hook won't let it.",
  "So you open it by hand, out front. Push the lever, and the hook swings free.",
