@@ -11,7 +11,7 @@ FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
 T = dict(vo0=0.15, hkA=0.35, hkC=0.85, cutIn=2.45, s1=2.5, vo1=2.65, pullA=3.3, pullB=4.0, relA=4.6, relB=5.75, catch=6.35,
          s2=7.5, vo2=7.6, s3=10.1, vo3=10.2, ghostA=12.4, ghostB=13.6, jolts=[14.7, 15.3, 15.9], s4=17.0, vo4=17.1, pushA=18.9, pushB=19.45,
-         liftA=19.8, liftB=21.2, leverOff=20.7, ans=21.5, vo5=21.6, closeA=22.7, closeB=23.75)
+         liftA=19.8, liftB=21.2, leverOff=20.7, ans=21.5, vo5=21.6, closeA=22.3, closeB=23.75)
 LOOP = 24.6
 starts = [T[f'vo{i}'] for i in range(6)]; nxt = starts[1:] + [LOOP - 0.5]
 for i in range(6): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
