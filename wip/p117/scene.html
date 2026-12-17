@@ -1,0 +1,182 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p117 locking pliers "WHY DOES IT / STAY LOCKED?" (group E, track A). Built from kit/kit.js. Units mm.
+// The pliers lie flat on a workbench: PL local xy = the plane of the pliers (kin.py coordinates), local z = up off the bench.
+// kin.json rows: [t, da, shot, squeeze, lever, jolt, leverAngle, jawAngle, pipeSqueeze, Bx, By, Cx, Cy, handleAngle, e]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK;
+const st = K.makeKit({ fov: 30, bg: 0x1a1d22, envIntensity: 1.1, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  body: phys({ color: 0xc9ced5, metalness: 1, roughness: 0.3, envMapIntensity: 1.35, bumpMap: K.grainTex(5, 14), bumpScale: 0.03 }),
+  jaw: phys({ color: 0xb9bfc7, metalness: 1, roughness: 0.36, envMapIntensity: 1.3, bumpMap: K.grainTex(8, 14), bumpScale: 0.03 }),
+  link: phys({ color: 0x7c8590, metalness: 1, roughness: 0.34, envMapIntensity: 1.25 }),
+  grip: phys({ color: 0xb8231b, metalness: 0, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.5 }),
+  lever: phys({ color: 0xd8b02a, metalness: 0.2, roughness: 0.35, clearcoat: 0.6 }),
+  pin: KM.brass, screw: KM.machined, knob: phys({ color: 0xaab1ba, metalness: 1, roughness: 0.4, bumpMap: K.grainTex(3, 30), bumpScale: 0.2 }),
+  copper: phys({ color: 0xd9895a, metalness: 1, roughness: 0.28, envMapIntensity: 1.3 }),
+  copperIn: phys({ color: 0x6e3a20, metalness: 0.6, roughness: 0.55, side: THREE.BackSide }),
+  spring: KM.steel,
+};
+// ---------- workbench (wood) ----------
+const BENCH = -7.2;
+{ const t = S.woodTex(7, 0); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.2, 1.2); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), phys({ map: t, roughness: 0.75, bumpMap: t, bumpScale: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.y = BENCH; m.receiveShadow = true; scene.add(m); }
+const ROT = new THREE.Group(); ROT.rotation.y = 0.8; scene.add(ROT);        // pliers diagonal in the frame (jaw to the upper left)
+const PL = new THREE.Group(); PL.rotation.x = -Math.PI / 2; PL.position.set(-110, 0, -30); ROT.add(PL);
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 0.6, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const cyl = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };   // axis = local z
+function rivet(par, x, y, z0, z1, r = 3.0, mat = M.pin) { const m = add(cyl(r, z1 - z0, mat), par); m.position.set(x, y, (z0 + z1) / 2); const c = add(new THREE.Mesh(new THREE.SphereGeometry(r * 1.15, 24, 10, 0, 6.3, 0, 1.2), mat), par); c.rotation.x = Math.PI / 2; c.scale.set(1, 0.35, 1); c.position.set(x, y, z1); return m; }
+// ---------- fixed part: jaw nose, nose plate (behind the jaw), channel spine + bottom flange, end block, screw + knob ----------
+add(ext(G.UPPER, -6, 7.5, M.body, 0.9), PL);
+add(ext(G.NOSE_PLATE, -6, -3, M.body, 0.5), PL);
+add(ext(G.WEB, -6, 9, M.body, 0.8), PL);
+add(ext(G.BACK, -6, -3.5, M.body, 0.6), PL);
+add(ext([[205, -14], [222, -13], [222, 5], [205, 5]], -6, 9, M.body, 0.8), PL);
+rivet(PL, G.A[0], G.A[1], -3, 3.2, 3.2);
+{ const L = 222 - G.D[0] + 2; const s = add(cyl(3.4, L, M.screw), PL); s.rotation.set(0, Math.PI / 2, 0); s.position.set(G.D[0] + L / 2 - 2, G.D[1], 6.4);
+  for (let x = G.D[0] + 4; x < 222; x += 2.2) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.45, 6, 24), M.screw), PL); r.rotation.y = Math.PI / 2; r.position.set(x, G.D[1], 6.4); }
+  const k = add(cyl(8, 18, M.knob, 24), PL); k.rotation.set(0, Math.PI / 2, 0); k.position.set(231, G.D[1], 6.4);
+  const cup = add(cyl(4.6, 4, M.screw), PL); cup.rotation.set(0, Math.PI / 2, 0); cup.position.set(G.D[0] + 1, G.D[1], 6.4); }
+// ---------- copper pipe standing on the bench, gripped by the jaws ----------
+const PIPE = new THREE.Group(); PIPE.position.set(G.PIPE_C[0], G.PIPE_C[1], 0); PL.add(PIPE);
+{ const prof = [[G.PIPE_R - 1.3, BENCH], [G.PIPE_R, BENCH], [G.PIPE_R, 34], [G.PIPE_R - 1.3, 34]];
+  const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 64); g.rotateX(Math.PI / 2);
+  add(new THREE.Mesh(g, phys({ color: 0xd9895a, metalness: 1, roughness: 0.28, envMapIntensity: 1.3, side: THREE.DoubleSide })), PIPE); }
+// ---------- moving jaw (pivot A) ----------
+const JAW = new THREE.Group(); JAW.position.set(G.A[0], G.A[1], 0); PL.add(JAW);
+{ const m = add(ext(G.JAW, -2.5, 2.5, M.jaw, 0.6), JAW); m.position.set(-G.A[0], -G.A[1], 0); }
+// ---------- lower handle (frame = lock pose; group origin at B) ----------
+const HND = new THREE.Group(); PL.add(HND);
+const HIN = new THREE.Group(); HIN.position.set(-G.B_LOCK[0], -G.B_LOCK[1], 0); HND.add(HIN);
+{ add(ext(G.HANDLE, -4.5, -3, M.body, 0.5), HIN); add(ext(G.HANDLE, 3, 4.5, M.body, 0.5), HIN);
+  const C = G.C_LOCK; const rear = G.HANDLE.filter(p => p[0] > 150); // red rubber grip over the rear
+  const gp = [[150, -50], [228, -46], [232, -40], [226, -34], [150, -38]].map(([x, y]) => [x, y]);
+  add(ext([[152, -49.5], [229, -46.3], [233.5, -40], [227, -33.2], [152, -37.2]], -5.5, 5.5, M.grip, 1.6), HIN);
+  rivet(HIN, G.B_LOCK[0], G.B_LOCK[1], -2.5, 4.9, 3.0);
+  const s = add(cyl(2.5, 5.2, M.pin), HIN); s.position.set(G.STOP[0], G.STOP[1], 4.5 + 2.6); }
+// release lever (pivot LP on the handle, nose NOSE0, tail TAIL), rotates about LP
+const LEV = new THREE.Group(); LEV.position.set(G.LP[0], G.LP[1], 0); HIN.add(LEV);
+{ const [lx, ly] = G.LP, [nx, ny] = G.NOSE0, [tx, ty] = G.TAIL; const c = (x, y) => [x - lx, y - ly];
+  const bar = (p, q, w) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), ux = -dy / L * w, uy = dx / L * w; return [[p[0] + ux, p[1] + uy], [q[0] + ux, q[1] + uy], [q[0] - ux, q[1] - uy], [p[0] - ux, p[1] - uy]]; };
+  add(ext(bar(c(nx, ny), [0, 0], 1.6), 4.9, 7.9, M.lever, 0.4), LEV); add(ext(bar([0, 0], c(tx, ty), 2.4), 4.9, 7.9, M.lever, 0.5), LEV);
+  const n = add(cyl(G.NOSE_R, 3, M.lever), LEV); n.position.set(nx - lx, ny - ly, 6.4); rivet(LEV, 0, 0, 4.6, 8.2, 2.2); }
+// ---------- toggle link (pivot D); built at the lock pose ----------
+const LNK = new THREE.Group(); LNK.position.set(G.D[0], G.D[1], 0); PL.add(LNK);
+const linkAng0 = Math.atan2(G.C_LOCK[1] - G.D[1], G.C_LOCK[0] - G.D[0]);
+{ const Lc = Math.hypot(G.C_LOCK[0] - G.D[0], G.C_LOCK[1] - G.D[1]); const w = G.LINK_W; const pts = [];
+  for (let i = 0; i <= 16; i++) { const a = -Math.PI / 2 + Math.PI * i / 16; pts.push([Lc + w * Math.cos(a), w * Math.sin(a)]); }
+  for (let i = 0; i <= 16; i++) { const a = Math.PI / 2 + Math.PI * i / 16; pts.push([w * Math.cos(a), w * Math.sin(a)]); }
+  const LG = new THREE.Group(); LG.rotation.z = linkAng0; LNK.add(LG); add(ext(pts, 4.8, 8.2, M.link, 0.5), LG);
+  const r = rivet(LG, Lc, 0, 3.2, 8.6, 2.6); r.userData.C = true; }
+// ---------- jaw spring (tension), between the jaw and the nose ----------
+const SPR = K.spring(M.spring, { R: 1.6, wire: 0.45, turns: 14, len: 30 }); PL.add(SPR);
+const SPA = new THREE.Group(); PL.add(SPA);
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 0, 0), 140, { key: 2.2, rim: 1.6, fill: 0.55 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[2] !== b[2]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const rad = (d) => d * Math.PI / 180;
+const W = (x, y, z = 0) => { const v = V(x, y, z); return v; };
+let KK = null;
+const sprJ = (th) => { const [x, y] = G.SPR_J, a = rad(th), dx = x - G.A[0], dy = y - G.A[1]; return [G.A[0] + dx * Math.cos(a) - dy * Math.sin(a), G.A[1] + dx * Math.sin(a) + dy * Math.cos(a)]; };
+function setScene(t) {
+  const k = KK = kin(t); const [_, da, shot, sq, lv, j, lev, th, pen, Bx, By, Cx, Cy, hang] = k;
+  PL.position.y = 0; PL.position.z = -30 + (j || 0);
+  JAW.rotation.z = rad(th);
+  HND.position.set(Bx, By, 0); HND.rotation.z = rad(hang);
+  LEV.rotation.z = rad(lev);
+  LNK.rotation.z = Math.atan2(Cy - G.D[1], Cx - G.D[0]) - linkAng0;
+  PIPE.scale.set(1, (G.PIPE_R - pen / 2) / G.PIPE_R, 1); PIPE.position.y = G.PIPE_C[1] + pen / 2;
+  const [sx, sy] = sprJ(th), [ux, uy] = G.SPR_U; const L = Math.hypot(ux - sx, uy - sy); SPR.setLength(L); SPR.position.set(sx, sy, 0); SPR.rotation.z = Math.atan2(uy - sy, ux - sx) - Math.PI / 2;
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera (targets in PL-local xy) ----------
+PL.updateMatrixWorld(true);
+const wpt = (x, y, z = 0) => { ROT.updateMatrixWorld(true); return PL.localToWorld(V(x, y, z)); };
+const ck = (t, p, dist, el, az, sh = 0.04) => { const w = wpt(p[0], p[1], 0); return [t, w.x, w.y, w.z - sh * dist, dist, el, az]; };   // sh pushes the target up-screen   // target pushed up-screen so the pliers sit in the middle of the action area
+const WHOLE = [112, -28], MAC = [100, -36], ANS = [104, -30];
+const CAMK = [ck(0, [118, -30], 780, 72, 0), ck(T.cutIn - 0.01, [118, -30], 750, 72, 2),
+  ck(T.cutIn, [118, -30], 800, 70, -4), ck(T.s2 - 0.01, [118, -30], 770, 70, -2),
+  ck(T.s2, [104, -34], 480, 76, 0, 0), ck(T.s3 - 0.01, [104, -34], 460, 76, 3, 0),
+  ck(T.s3, [84, -38], 560, 74, -3, 0), ck(T.ans - 0.01, [84, -38], 540, 74, 0, 0),
+  ck(T.ans, [118, -30], 790, 72, 0, -0.03), ck(LOOP, [118, -30], 770, 72, 2, -0.03)];
+// ---------- overlay ----------
+const scP = (x, y, z = 0) => K.screenOf(st, PL, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function dot(g2, a, p, color = '#ffd21f', r = 15) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.fillStyle = color; g2.strokeStyle = '#111'; g2.lineWidth = 5; g2.beginPath(); g2.arc(p[0], p[1], r, 0, 7); g2.fill(); g2.stroke(); g2.restore(); }
+function ring(g2, a, p, color = '#7dff9a', r = 30) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#0b2a12'; g2.lineWidth = 14; g2.beginPath(); g2.arc(p[0], p[1], r, 0, 7); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = 8; g2.stroke(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 46, r1 = 80) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function dashLine(g2, a, p, q, ext = 0.25, color = '#ffd21f') { if (a <= 0) return; const dx = q[0] - p[0], dy = q[1] - p[1]; g2.save(); g2.globalAlpha = a; g2.setLineDash([22, 14]); g2.lineCap = 'round';
+  g2.strokeStyle = 'rgba(0,0,0,0.75)'; g2.lineWidth = 12; g2.beginPath(); g2.moveTo(p[0] - dx * ext, p[1] - dy * ext); g2.lineTo(q[0] + dx * ext, q[1] + dy * ext); g2.stroke();
+  g2.strokeStyle = color; g2.lineWidth = 6; g2.stroke(); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 68) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, da, shot, sq, lv, j, lev, th, pen, Bx, By, Cx, Cy, hang, e] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans), an = t >= T.ans ? 1 : 0;
+  const pB = scP(Bx, By, 5), pC = scP(Cx, Cy, 8.6), pD = scP(G.D[0], G.D[1], 8), pA = scP(G.A[0], G.A[1], 3);
+  const ha = rad(hang), hw = (x, y) => { const dx = x - G.B_LOCK[0], dy = y - G.B_LOCK[1]; return [Bx + dx * Math.cos(ha) - dy * Math.sin(ha), By + dx * Math.sin(ha) + dy * Math.cos(ha)]; };
+  const grip = scP(...hw(205, -36), 6), gripU = scP(...hw(205, -20), 6), gripD = scP(...hw(203, -60), 6), stopP = scP(...hw(G.STOP[0], G.STOP[1]), 8);
+  const jawP = scP(24, -46, 3), pipeP = scP(G.PIPE_C[0], G.PIPE_C[1], 30), screwP = scP(200, G.D[1], 9), linkP = scP((Cx + G.D[0]) / 2, (Cy + G.D[1]) / 2, 8);
+  const tailP = scP(...hw(G.TAIL[0], G.TAIL[1]), 8), tailQ = scP(...hw(G.TAIL[0] + 6, G.TAIL[1] - 22), 8);
+  const squeeze = (a) => arrowC(g2, a, gripD[0], gripD[1], grip[0] + (grip[0] - gripD[0]) * 0.1, grip[1] + (grip[1] - gripD[1]) * 0.1, 26, '#ffffff');
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'WHY DOES IT', 'STAY LOCKED?', 112); K.TXT.circle(g2, t > 0.3 ? 1 : 0, pC[0], pC[1], 95, [-230, 250]);
+    squeeze(sq > 0.5 ? 1 : 0); burst(g2, Math.max(0, 1 - Math.abs(t - H.sB) / 0.3), pC[0], pC[1]);
+    if (t > H.off) S.tag(g2, 1, 'HANDS OFF', grip[0], grip[1], -40, 150, 52, '#7dff9a');
+    arrowC(g2, hard(t, H.tug - 0.25, H.tug + 0.3), grip[0], grip[1] + 20, gripD[0] + (gripD[0] - grip[0]) * 0.4, gripD[1] + (gripD[1] - grip[1]) * 0.4, 22, '#ffffff'); }
+  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'JAW', ...jawP, -40, 170, 54, '#ffffff');
+    S.tag(g2, hard(t, T.s1 + 0.45, T.s2), 'HANDLE', ...grip, -60, 160, 54, '#ffffff');
+    S.tag(g2, hard(t, T.s1 + 0.7, T.s2), 'LINK', ...linkP, 40, -170, 54, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 0.95, T.s2), 'SCREW', ...screwP, -20, -150, 50, '#ffffff');
+    squeeze(sq > 0.5 ? 1 : 0); if (t > T.q1B - 0.3) big(g2, 'THE JAW CLOSES ON THE PIPE', '#ffd21f'); }
+  if (s2) { const lineA = 1; dashLine(g2, lineA, pB, pD); dot(g2, 1, pB, '#ffffff'); dot(g2, 1, pD, '#ffffff'); dot(g2, 1, pC, '#ffd21f', 19);
+    S.tag(g2, hard(t, T.s2 + 0.3, T.q2A + 0.4), '3 PINS', ...pC, -60, 170, 52, '#ffd21f');
+    squeeze(sq > 0.5 && t < T.q3B + 0.2 ? 1 : 0);
+    if (Math.abs(e) < 0.6 && t > T.q2A) big(g2, 'IN LINE = TIGHTEST', '#ffd21f');
+    if (t > T.q3B - 0.05) { burst(g2, Math.max(0, 1 - Math.abs(t - T.q3B) / 0.35), stopP[0], stopP[1]); ring(g2, 0.9, stopP); S.tag(g2, 1, 'STOP', ...stopP, 70, -150, 52, '#7dff9a');
+      big(g2, 'JUST PAST THE LINE', '#7dff9a'); S.tag(g2, 1, 'PAST', ...pC, -80, 160, 50, '#ffd21f'); } }
+  if (s3) { dashLine(g2, 0.9, pB, pD); dot(g2, 1, pB, '#ffffff'); dot(g2, 1, pD, '#ffffff'); dot(g2, 1, pC, '#ffd21f', 19); ring(g2, 0.9, stopP); S.tag(g2, 1, 'STOP', ...stopP, 70, -150, 50, '#7dff9a');
+    squeeze(t < T.letgo ? 1 : 0);
+    const pa = hard(t, T.push, T.ans); if (pa) { const jd = scP(20, -43, 3); arrowC(g2, 1, pipeP[0], pipeP[1], jd[0], jd[1] + 30, 24, '#ff7a3d'); S.tag(g2, 1, 'PIPE PUSHES BACK', ...pipeP, 40, -230, 48, '#ff7a3d');
+      const u = [pC[0] - pB[0], pC[1] - pB[1]], L = Math.hypot(...u); arrowC(g2, 1, pB[0] - u[0] / L * 10, pB[1] - u[1] / L * 10, pB[0] + u[0] * 0.55, pB[1] + u[1] * 0.55, 20, '#ff7a3d');
+      const n = [stopP[0] - pC[0], stopP[1] - pC[1]], Ln = Math.hypot(...n); if (t > T.push + 0.8) arrowC(g2, 1, pC[0] - n[0] / Ln * 10, pC[1] - n[1] / Ln * 10, pC[0] + n[0] / Ln * 90, pC[1] + n[1] / Ln * 90, 20, '#ff7a3d'); }
+    if (t > T.push + 0.8 && t < T.tug1 - 0.3) big(g2, 'IT ONLY PUSHES IT HARDER', '#ff7a3d');
+    const tg = [T.tug1, T.tug2].some(a => t >= a - 0.3 && t < a + 0.35) ? 1 : 0; arrowC(g2, tg, grip[0], grip[1], gripD[0] + (gripD[0] - grip[0]) * 0.5, gripD[1] + (gripD[1] - grip[1]) * 0.5, 22, '#ffffff');
+    if (t > T.tug1 - 0.3) { S.tag(g2, 1, 'PULL OPEN?', ...gripD, 40, 140, 50, '#ffffff'); big(g2, 'IT MUST GET TIGHTER FIRST', '#7dff9a'); } }
+  K.TXT.step(g2, s1, 1, 'SQUEEZE THE HANDLE', 62);
+  K.TXT.step(g2, s2, 2, '3 PINS GO PAST A LINE', 62);
+  K.TXT.step(g2, s3, 3, 'THE GRIP PUSHES IT SHUT', 60);
+  if (an) { const yy = 470; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    const L2 = t < T.relA - 0.5 ? ['THE GRIP HOLDS IT SHUT', 'TO OPEN: PUSH IT BACK'] : ['RELEASE LEVER PUSHES IT', 'BACK OVER THE LINE'];
+    S.outlined(g2, L2[0], S.CX, yy - 10, 60, '#ffffff'); S.outlined(g2, L2[1], S.CX, yy + 85, 62, '#ffd21f'); g2.restore();
+    if (t < T.opA + 0.4) { dashLine(g2, 0.8, pB, pD); dot(g2, 1, pB, '#ffffff'); dot(g2, 1, pD, '#ffffff'); dot(g2, 1, pC, '#ffd21f', 17); }
+    if (t > T.relA - 0.9 && t < T.opA + 0.6) { arrowC(g2, lv > 0.5 ? 1 : 0.6, tailQ[0] + 30, tailQ[1] + 110, tailP[0], tailP[1] + 6, 22, '#ffffff'); S.tag(g2, 1, 'RELEASE LEVER', ...tailP, -260, -150, 48, '#ffd21f'); }
+    if (t > T.opA) big(g2, 'THE SPRING OPENS THE JAW', '#ffffff', 1390); }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
