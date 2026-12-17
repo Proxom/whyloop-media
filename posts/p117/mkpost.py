@@ -26,10 +26,10 @@ CA 2321087, Locking pliers wrench (the release lever forces it back over center)
 alt = ("3D animation of locking pliers with a red grip lying on a wooden workbench, clamped on a short copper pipe, with a voiceover. Under the question Why does it stay locked? an arrow squeezes the handle, the pliers snap shut, a red circle marks the middle pin, the hand lets go, labelled Hands off, and a tug does not open them. "
        "1, squeeze the handle: labels show Jaw, Handle, Link and Screw; the link pushes the jaw closed on the pipe. "
        "2, 3 pins go past a line: three pins are marked with dots and a dashed line; as the handle closes they come into line, labelled In line = tightest, then the middle pin snaps just past the line onto a stop pin, labelled Stop and Just past the line. "
-       "3, the grip pushes it shut: orange arrows show the pipe pushing back on the jaw, along the handle, and the middle pin pressed into the stop, labelled It only pushes it harder; a pull on the handle barely moves it, labelled Pull open? It must get tighter first. "
+       "3, the grip pushes it shut: orange arrows labelled Pipe pushes show the pipe pushing back on the jaw, along the handle, and the middle pin pressed into the stop, labelled It only pushes it harder; a pull on the handle barely moves it, labelled Pull open? It must get tighter first. "
        "The payoff reads The grip holds it shut, to open: push it back; an arrow presses the yellow release lever, the card says Release lever pushes it back over the line, the jaw springs open, a follow line appears and the video loops.")
 on = ['INSIDE IT', 'WHY DOES IT', 'STAY LOCKED?', 'HANDS OFF', 'SQUEEZE THE HANDLE', 'JAW', 'HANDLE', 'LINK', 'SCREW', 'THE JAW CLOSES ON THE PIPE', '3 PINS GO PAST A LINE', '3 PINS', 'IN LINE = TIGHTEST', 'STOP',
-      'JUST PAST THE LINE', 'PAST', 'THE GRIP PUSHES IT SHUT', 'PIPE PUSHES BACK', 'IT ONLY PUSHES IT HARDER', 'PULL OPEN?', 'IT MUST GET TIGHTER FIRST', 'THE GRIP HOLDS IT SHUT', 'TO OPEN: PUSH IT BACK',
+      'JUST PAST THE LINE', 'PAST', 'THE GRIP PUSHES IT SHUT', 'PIPE PUSHES', 'IT ONLY PUSHES IT HARDER', 'PULL OPEN?', 'IT MUST GET TIGHTER FIRST', 'THE GRIP HOLDS IT SHUT', 'TO OPEN: PUSH IT BACK',
       'RELEASE LEVER PUSHES IT', 'BACK OVER THE LINE', 'RELEASE LEVER', 'THE SPRING OPENS THE JAW', 'FOLLOW → A NEW MACHINE EVERY DAY']
 vo = [d['text'] for d in json.load(open('vo/vo.json'))]
 P = dict(id='p117', track='A', group='E', slot='2026-12-19T17:00 Europe/London', topicKey='locking pliers',

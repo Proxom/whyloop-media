@@ -30,7 +30,7 @@ def da_for_e(e_t):
     for _ in range(60):
         m = (lo + hi) / 2; (lo, hi) = (lo, m) if pose(m)[3] < e_t else (m, hi)
     return (lo + hi) / 2
-DA_OPEN = 16.0; DA_TOUCH = 5.0; DA_LOCK = da_for_e(3.5); DA_TUG = da_for_e(1.6); DA_REL = 3.0
+DA_OPEN = 16.0; DA_TOUCH = 5.0; DA_LOCK = da_for_e(3.5); DA_TUG = da_for_e(0.8); DA_REL = 3.0
 BL, CL, THL, EL = pose(DA_LOCK)
 # ---------- part outlines in their own frames (= world at the LOCK pose; the jaw frame = world at jaw angle THL) ----------
 PIPE_C = (18.0, -30.0); PIPE_R = 10.0
@@ -72,6 +72,8 @@ STOP = None
 for c in cands:
     if gap(c, DA_LOCK - 0.5) < -0.01 and gap(c, DA_LOCK + 0.5) > 0: STOP = c
 assert STOP is not None
+TAB = list(LineString([tuple(CL + np.array([16.0, -6.0])), tuple(STOP)]).buffer(4.5, 8).exterior.coords)   # handle tab that carries the stop pin
+HANDLE_FULL = Polygon(HANDLE).union(Polygon(TAB))
 # release lever: pivot on the handle 30 mm behind C, nose pushes the link's other edge; rest angle leaves 1.2 mm at lock
 LP = CL + np.array([30.0, -6.0]); NOSE_R = 2.2
 side = 1 if np.dot(STOP - CL, nl) > 0 else -1   # the lever nose sits beside the stop pin and pushes the link OFF the stop
@@ -126,7 +128,7 @@ for i in range(int(LOOP * FPS_K) + 2):
     pen = max(0.0, PIPE_R - (jaw_poly(th).distance(Point(*PIPE_C)))) if th < THL else 0.0
     rows.append([round(t, 5), da, shot, sq, lv, j, lev, th, pen])
 # ---------- HARD GATE 5.2 checks over the whole loop ----------
-UPPER = Polygon(UPPER_NOSE); WEBP = Polygon(WEB); HP0 = Polygon(HANDLE)
+UPPER = Polygon(UPPER_NOSE); WEBP = Polygon(WEB); HP0 = HANDLE_FULL
 mins = dict(jaw_upper=9, jaw_pipe=9, handle_upper=9, handle_pipe=9, link_web=9, stop_link=9, nose_link=9, handle_jaw=9)
 maxpen = 0; lever_tail_moves = 0
 SPR_J = (48.0, -40.0 + 0); SPR_U = (78.0, -14.0); mins['spring'] = 9   # jaw-opening tension spring (z -1.6..1.6, between the handle plates' layer: must clear the handle, link-free)
@@ -161,7 +163,7 @@ for a, c in zip(rows, rows[1:]):
 assert abs(rows[-1][1] - rows[0][1]) < 1e-6, 'loop not closed'
 G = dict(A=A.tolist(), D=D.tolist(), LBC=LBC, LCD=LCD, LAB=LAB, B_LOCK=BL.tolist(), C_LOCK=CL.tolist(), TH_LOCK=THL, PIPE_C=PIPE_C, PIPE_R=PIPE_R,
          UPPER=UPPER_NOSE, NOSE_PLATE=NOSE_PLATE, WEB=WEB, BACK=BACK, JAW=JAW0, HANDLE=HANDLE, LINK_W=LINK_W, STOP=STOP.tolist(), LP=LP.tolist(), NOSE0=NOSE0.tolist(),
-         NOSE_R=NOSE_R, SPR_J=[SPR_J[0], SPR_J[1] + JAW_DY], SPR_U=SPR_U, TAIL=LEVER_TAIL.tolist(), DA_LOCK=DA_LOCK, DA_OPEN=DA_OPEN, A0=math.degrees(a0), LOOP=LOOP, T=T, FPS_K=FPS_K, HOOK=HOOK)
+         NOSE_R=NOSE_R, TAB=[list(p) for p in TAB], SPR_J=[SPR_J[0], SPR_J[1] + JAW_DY], SPR_U=SPR_U, TAIL=LEVER_TAIL.tolist(), DA_LOCK=DA_LOCK, DA_OPEN=DA_OPEN, A0=math.degrees(a0), LOOP=LOOP, T=T, FPS_K=FPS_K, HOOK=HOOK)
 json.dump(G, open('geom.json', 'w'), indent=1)
 # rows for the scene: [t, da, shot, squeeze, lever, jolt, leverAngle, jawAngle, pipeSqueeze, Bx, By, Cx, Cy, handleAngle, e]
 out = []
