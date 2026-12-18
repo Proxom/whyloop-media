@@ -1,0 +1,27 @@
+[
+ {
+  "i": 0,
+  "text": "Why does a car door stop halfway?",
+  "dur": 1.728
+ },
+ {
+  "i": 1,
+  "text": "This arm is pinned to the car. Open the door, and it slides through a box inside the door.",
+  "dur": 4.949
+ },
+ {
+  "i": 2,
+  "text": "In the box, springs press two rollers onto the arm. At halfway, the rollers drop into a dip.",
+  "dur": 5.355
+ },
+ {
+  "i": 3,
+  "text": "To move on, they must climb a bump and squeeze the springs. A light push can't do it. Push harder, and they drop into the next dip.",
+  "dur": 6.976
+ },
+ {
+  "i": 4,
+  "text": "So springs and dips hold your door open, until you push harder.",
+  "dur": 3.371
+ }
+]

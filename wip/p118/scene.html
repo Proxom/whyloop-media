@@ -1,0 +1,182 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p118 car door check strap "WHY DOES IT / STOP HALFWAY?" (group V, track A). Built from kit/kit.js. Units mm.
+// WIDE: world y up, top view (x out of the car, z to the rear); door hinge = vertical axis at x = z = 0. DETAIL: the check box cut open, side view of the arm (local x = along the arm).
+// kin.json rows: [t, phiDeg, s, shot, rollerY, armYawDeg]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T;
+const st = K.makeKit({ fov: 30, bg: 0x1b1e23, envIntensity: 1.1, near: 5, far: 12000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  paint: phys({ color: 0x1d4f91, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.2 }),
+  jamb: phys({ color: 0x1a4683, metalness: 0.45, roughness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.2 }),
+  trim: phys({ color: 0x2b2e33, metalness: 0, roughness: 0.7, bumpMap: K.grainTex(4, 18), bumpScale: 0.4 }),
+  arm: phys({ color: 0x3a3f47, metalness: 0.5, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.3, envMapIntensity: 1.2 }),
+  zinc: phys({ color: 0xb9bec4, metalness: 1, roughness: 0.42, roughnessMap: null, envMapIntensity: 1.25, bumpMap: K.grainTex(6, 10), bumpScale: 0.05 }),
+  roller: KM.machined, pin: KM.brass, spring: KM.steel, rubber: KM.rubber, cut: KM.cut, glass: KM.glass, chrome: KM.chrome, hinge: phys({ color: 0x45494f, metalness: 0.8, roughness: 0.45 }),
+};
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 0.6, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const boxM = (x0, x1, y0, y1, z0, z1, mat, r = 0.8) => { const m = new THREE.Mesh(new K.RBox(x1 - x0, y1 - y0, z1 - z0, 3, Math.min(r, (x1 - x0) / 2.1, (y1 - y0) / 2.1, (z1 - z0) / 2.1)), mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m; };
+const vcyl = (r, y0, y1, mat, seg = 32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, y1 - y0, seg), mat); m.position.y = (y0 + y1) / 2; return m; };   // axis y
+const zcyl = (r, L, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, L, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };   // axis z
+// top-view outline (x, z) extruded over y0..y1: local (x, -z) in a group turned -90 deg about x
+function plan(pts, y0, y1, mat, bev = 2) { const g = new THREE.Group(); g.rotation.x = -Math.PI / 2; add(ext(pts.map(([x, z]) => [x, -z]), y0, y1, mat, bev), g); return g; }
+// ---------- the check arm (built once, used in both views): profile in local xy (x = u from the pivot), width z +-6; stop block at the end ----------
+function makeArm() { const g = new THREE.Group(); add(ext(G.ARM, -6, 6, M.arm, 0.8), g);
+  const [u0, u1, hs] = G.STOP; add(boxM(u0, u1, -hs, hs, -10, 10, M.rubber, 3), g);
+  const eye = add(zcyl(11, 12.4, M.arm, 40), g); eye.position.set(0, 0, 0); return g; }
+// ================= WIDE =================
+const WIDE = new THREE.Group(); scene.add(WIDE);
+{ const t = S.noiseTex(21, 200, 30, 512); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 6);
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), phys({ color: 0x55585e, roughness: 0.92, roughnessMap: t, bumpMap: t, bumpScale: 1.2 })); f.rotation.x = -Math.PI / 2; f.position.y = -700; f.receiveShadow = true; WIDE.add(f); }
+WIDE.add(plan(G.PILLAR, -540, 540, M.paint, 3));
+{ const seal = plan([[-160, -35], [-12, -35], [-12, -29], [-160, -29]], -540, 540, M.rubber, 1.5); WIDE.add(seal);
+  const br = G.BRACKET; WIDE.add(plan(br.map(([x, z]) => [x, Math.max(z, -35)]).map(([x, z]) => [x, z]), 10, 16, M.zinc, 1)); WIDE.add(plan(br, -16, -10, M.zinc, 1));
+  WIDE.add(plan([[-96, -35], [-54, -35], [-54, -29], [-96, -29]], -26, 26, M.zinc, 1));
+  const pin = add(vcyl(4.2, -19, 19, M.pin), WIDE); pin.position.x = G.P[0]; pin.position.z = G.P[1];
+  for (const y of [-19.5, 19.5]) { const c = add(vcyl(6, y - 1.5, y + 1.5, M.pin), WIDE); c.position.x = G.P[0]; c.position.z = G.P[1]; } }
+// hinges (pillar halves + knuckles; the door halves ride on the door)
+const HINGE_Y = [[236, 300], [-330, -266]];
+for (const [y0, y1] of HINGE_Y) { WIDE.add(plan([[-46, -35], [-6, -35], [-6, -5], [-46, -5]], y0, (y0 + y1) / 2 - 1, M.hinge, 2)); add(vcyl(7, y0, y1, M.hinge), WIDE); const cap = add(vcyl(4, y1, y1 + 5, M.chrome), WIDE); }
+const DOOR = new THREE.Group(); WIDE.add(DOOR);
+DOOR.add(plan(G.DOOR, -540, 380, M.paint, 3));
+DOOR.add(plan([[-150, 30], [-150, 900], [-166, 900], [-166, 30]], -540, 380, M.trim, 3));      // inner trim panel
+DOOR.add(plan([[-12, 20], [-12, 900], [-2, 900], [-2, 20]], 380, 395, M.rubber, 1.5));         // window seal
+DOOR.add(plan([[-150, 20], [-150, 900], [-132, 900], [-132, 20]], 380, 398, M.trim, 2));
+{ const gl = plan([[-62, 30], [-62, 900], [-56, 900], [-56, 30]], 395, 760, M.glass, 1); DOOR.add(gl); }
+for (const [y0, y1] of HINGE_Y) DOOR.add(plan([[-46, -3], [-5, -3], [-5, 5], [-46, 5]], (y0 + y1) / 2 + 1, y1, M.hinge, 1.5));
+{ const [a, b] = G.SLOT_D; const outer = [[a - 10, -24], [b + 10, -24], [b + 10, 24], [a - 10, 24]], hole = [[a, -15], [b, -15], [b, 15], [a, 15]];
+  add(ext(outer, 1, 5.2, M.rubber, 1.2, [hole]), DOOR); }
+{ const mir = new THREE.Group(); mir.position.set(40, 470, 120); DOOR.add(mir);
+  add(boxM(-45, 40, -25, 25, -50, 50, M.trim, 10), mir);                                          // sail / stalk
+  const hs = add(new THREE.Mesh(new K.RBox(110, 120, 230, 4, 30), M.paint), mir); hs.position.set(85, 10, 40);
+  const gl = add(new THREE.Mesh(new K.RBox(12, 100, 200, 2, 5), phys({ color: 0x9aa6b4, metalness: 1, roughness: 0.05 })), mir); gl.position.set(85, 10, 158); gl.rotation.y = Math.PI / 2; gl.scale.set(1, 1, 0.45); }
+{ const h = add(new THREE.Mesh(new K.RBox(16, 30, 170, 4, 7), M.chrome), DOOR); h.position.set(6, 230, 700); const pk = add(boxM(-1, 2, 205, 255, 680, 820, M.trim, 1), DOOR); }
+const ARM1 = makeArm(); ARM1.position.set(G.P[0], 0, G.P[1]); WIDE.add(ARM1);
+// ================= DETAIL (the box cut open) =================
+const DET = new THREE.Group(); scene.add(DET);
+{ const wall = new THREE.Mesh(new THREE.PlaneGeometry(1400, 900), phys({ color: 0x5d636c, metalness: 0.35, roughness: 0.7, bumpMap: K.grainTex(11, 20), bumpScale: 0.3 })); wall.position.z = -40; wall.receiveShadow = true; DET.add(wall); }
+const ARM2 = makeArm(); ARM2.position.x = -G.DIP1; DET.add(ARM2);
+const BOXG = new THREE.Group(); DET.add(BOXG);
+const HL = G.BOX_HL, IN = G.BOX_IN, SL = G.SLOT, Z0 = -14, Z1 = 12;
+{ for (const sg of [1, -1]) { add(boxM(-HL - 3, HL + 3, sg > 0 ? IN : -IN - 3, sg > 0 ? IN + 3 : -IN, Z0, Z1, M.zinc, 0.8), BOXG);
+    for (const sx of [1, -1]) add(boxM(sx > 0 ? HL : -HL - 3, sx > 0 ? HL + 3 : -HL, sg > 0 ? SL : -IN, sg > 0 ? IN : -SL, Z0, Z1, M.zinc, 0.6), BOXG);
+    const c = add(boxM(-HL - 3, HL + 3, sg > 0 ? IN : -IN - 3, sg > 0 ? IN + 3 : -IN, Z1, Z1 + 0.6, M.cut, 0.1), BOXG);
+    for (const sx of [1, -1]) add(boxM(sx > 0 ? HL : -HL - 3, sx > 0 ? HL + 3 : -HL, sg > 0 ? SL : -IN, sg > 0 ? IN : -SL, Z1, Z1 + 0.6, M.cut, 0.1), BOXG); }
+  add(boxM(-HL - 3, HL + 3, -IN - 3, IN + 3, Z0 - 2, Z0, M.zinc, 0.6), BOXG);
+  for (const [x, y] of [[-HL - 9, IN - 6], [HL + 9, IN - 6], [-HL - 9, -IN + 6], [HL + 9, -IN + 6]]) { }
+  // mounting flange to the door inner wall
+  add(boxM(-HL - 14, HL + 14, -IN - 3, IN + 3, Z0 - 5, Z0 - 2, M.zinc, 0.8), BOXG); }
+const ROL = [], YOK = [], SPR = [];
+for (const sg of [1, -1]) { const r = new THREE.Group(); BOXG.add(r); add(zcyl(G.R, 12, M.roller, 48), r); const ax = add(zcyl(1.7, 24, M.pin), r); ROL.push(r);
+  const y = new THREE.Group(); BOXG.add(y); for (const z of [-10, 7]) add(boxM(-7, 7, -2.5 * sg - 0 , 0, z, z + 3, M.zinc, 0.5), y); YOK.push(y);
+  const s = K.spring(M.spring, { R: 6, wire: 1.2, turns: 7, len: 20 }); BOXG.add(s); s.castShadow = true; SPR.push(s); }
+// yoke: cheeks from the axle up to the bridge + bridge plate (rebuilt per frame as simple boxes)
+const CHEEK = [], BRIDGE = [];
+for (const sg of [1, -1]) { const a = add(boxM(-7, 7, 0, 1, -11, -7, M.zinc, 0.4), BOXG), c = add(boxM(-9, 9, 0, 1, -11, 0, M.zinc, 0.6), BOXG); CHEEK.push([a]); BRIDGE.push(c); }
+for (const y of YOK) y.visible = false;
+S.shadowAll(scene);
+const RIGW = K.lightRig(scene, V(-60, 0, 40), 520, { key: 2.3, rim: 1.6, fill: 0.5 });
+const RIGD = K.lightRig(scene, V(0, 0, 0), 90, { key: 2.2, rim: 1.4, fill: 0.55 }); RIGD.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[3] !== b[3] || Math.abs(a[2] - b[2]) > 5) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const rad = (d) => d * Math.PI / 180;
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const DROPS = [0.95, 7.2, 12.3, 19.6];
+const jolt = (t) => { let j = 0; for (const d of DROPS) { const x = t - d; if (x >= 0 && x < 0.35) j += Math.sin(x * 55) * Math.exp(-x * 11); } return j; };
+let KK = null;
+function setYoke(i, yc) { const sg = i === 0 ? 1 : -1; const R = G.R; ROL[i].position.set(0, sg * yc, 0);
+  const yTop = yc + R + 5, yB0 = yc + R + 2;   // bridge y (abs) from yB0 to yTop; cheeks from the axle (yc) to the bridge
+  const setB = (m, x0, x1, a, b, z0, z1) => { const lo = Math.min(a, b), hi = Math.max(a, b); m.scale.set(1, (hi - lo) / 1, 1); m.position.y = (lo + hi) / 2; };
+  for (const c of CHEEK[i]) setB(c, -7, 7, sg * (yc - 2.5), sg * yB0); setB(BRIDGE[i], -9, 9, sg * yB0, sg * yTop);
+  const L = G.BOX_IN - yTop; SPR[i].setLength(L); if (sg > 0) { SPR[i].position.set(0, yTop, 0); SPR[i].rotation.z = 0; } else { SPR[i].position.set(0, -yTop, 0); SPR[i].rotation.z = Math.PI; }
+  return L; }
+let springL = 20;
+function setScene(t) {
+  const k = KK = kin(t); const [_, phi, s, shot, yc, yaw] = k; const det = shot === 2 || shot === 3;
+  WIDE.visible = !det; DET.visible = det; for (const L of [RIGW.key, RIGW.rim, RIGW.fill]) L.visible = !det; for (const L of [RIGD.key, RIGD.rim, RIGD.fill]) L.visible = det;
+  DOOR.rotation.y = rad(phi + 0.9 * jolt(t)); ARM1.rotation.y = rad(yaw);
+  BOXG.position.x = s - G.DIP1; for (let i = 0; i < 2; i++) springL = setYoke(i, yc);
+  const relax = G.BOX_IN - (G.S0 ? 0 : 0); const sq = Math.max(0, Math.min(1, (20.0 - springL) / 3.2)); for (const sp of SPR) K.glow(sp, sq);
+  K.shoot(st, det ? CAMD : CAMW, t);
+  if (det) { const j = jolt(t); st.camera.position.y += j * 0.8; }
+}
+// ---------- cameras ----------
+const WK = (t) => [t, -55, -20, -5, 820, 58, 112], WF = (t) => [t, -20, 40, 160, 1900, 44, 118];
+const CAMW = [WF(0), [0.9, -50, -10, 30, 1250, 52, 114], WK(T.cutIn - 0.01), [T.s1, -60, -20, 10, 760, 60, 104], [T.s2 - 0.01, -60, -20, 10, 720, 60, 100],
+  [T.s2, 0, 0, 0, 600, 8, 10], [T.ans - 0.01, 0, 0, 0, 600, 8, 10], WK(T.ans), WK(23.2), WF(LOOP - 0.4), WF(LOOP)];
+const CAMD = [[T.s2, 0, 8, 0, 600, 7, 10], [T.s3 - 0.01, 8, 8, 0, 580, 7, 6], [T.s3, 10, 8, 0, 600, 7, 8], [T.ans - 0.01, 22, 8, 0, 620, 7, 12], [LOOP, 22, 8, 0, 620, 7, 12]];
+// ---------- overlay ----------
+const scW = (obj, x, y, z = 0) => K.screenOf(st, obj, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 46, r1 = 80) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function gauge2(g2, a, phi, txt) { if (a <= 0) return; const cx = 118, cy = 540; g2.save(); g2.globalAlpha = a; g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 66, 490, 236, 215, 22); g2.fill(); g2.strokeStyle = 'rgba(255,255,255,0.35)'; g2.lineWidth = 3; g2.stroke();
+  g2.lineCap = 'round'; g2.strokeStyle = '#9aa7b8'; g2.lineWidth = 16; g2.beginPath(); g2.moveTo(cx, cy - 30); g2.lineTo(cx, cy); g2.stroke();     // car body (top view)
+  const p = rad(phi); g2.strokeStyle = '#4f8fe8'; g2.beginPath(); g2.moveTo(cx, cy + 8); g2.lineTo(cx + 150 * Math.sin(p), cy + 8 + 150 * Math.cos(p)); g2.stroke();   // door
+  g2.fillStyle = '#ffd21f'; g2.beginPath(); g2.arc(cx, cy + 8, 9, 0, 7); g2.fill();
+  g2.font = '44px Anton'; g2.textAlign = 'right'; g2.fillStyle = '#ffffff'; g2.fillText('DOOR', 290, 690); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 66) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, phi, s, shot, yc] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans), an = t >= T.ans ? 1 : 0;
+  if (shot <= 1 || shot === 4) {
+    const armMid = scW(ARM1, 40, 0, 0), pivot = scW(ARM1, 0, 14, 0), slot = scW(DOOR, (G.SLOT_D[0] + G.SLOT_D[1]) / 2, 24, 5), doorEdge = scW(DOOR, -10, -150, 300);
+    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'WHY DOES IT', 'STOP HALFWAY?', 112); K.TXT.circle(g2, t > 0.9 ? 1 : 0, armMid[0], armMid[1], 85, [-220, 240]);
+      burst(g2, Math.max(0, 1 - Math.abs(t - DROPS[0]) / 0.3), doorEdge[0], doorEdge[1]); }
+    if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'ARM', ...armMid, -60, 170, 54, '#ffd21f');
+      S.tag(g2, hard(t, T.s1 + 0.6, T.s2), 'PINNED TO THE CAR', ...pivot, -40, -170, 48, '#ffffff');
+      S.tag(g2, hard(t, T.s1 + 2.0, T.s2), 'BOX INSIDE THE DOOR', ...slot, 40, 230, 48, '#ffffff');
+      if (t > 5.2 && t < 7.3) big(g2, 'IT SLIDES INTO THE DOOR', '#ffd21f'); }
+    if (an) { const yy = 470; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'SPRING ROLLERS SIT IN DIPS', S.CX, yy - 10, 58, '#ffffff'); S.outlined(g2, 'PUSH HARDER TO MOVE ON', S.CX, yy + 85, 62, '#ffd21f'); g2.restore();
+      if (t < LOOP - 1.25) S.tag(g2, 1, 'ARM', ...armMid, -60, 170, 50, '#ffd21f'); }
+  } else {
+    const rT = scW(BOXG, 0, yc + G.R, 12), rTop = scW(BOXG, 0, yc, 12), spT = scW(BOXG, 7, (yc + G.R + 5 + G.BOX_IN) / 2, 12), arm = scW(ARM2, G.DIP1 - 60, -10, 6), boxP = scW(BOXG, -G.BOX_HL, -G.BOX_IN, 12);
+    const dip1 = scW(ARM2, G.DIP1, 8, 6), bump1 = scW(ARM2, G.BUMP1, 12, 6), bump0 = scW(ARM2, G.BUMP0, 12, 6), dip2 = scW(ARM2, G.DIP2, 8, 6), stopP = scW(ARM2, G.STOP[0] + 7, G.STOP[2], 10), boxEnd = scW(BOXG, G.BOX_HL + 3, 30, 12);
+    S.outlined(g2, 'CUT VIEW', 790, 560, 46, '#ffffff');
+    if (s2) { S.tag(g2, hard(t, T.s2 + 0.3, T.s3), 'ROLLER', ...rTop, 70, -10, 50, '#ffffff'); S.tag(g2, hard(t, T.s2 + 0.6, T.s3), 'SPRING', ...spT, 150, -40, 50, '#ffd21f');
+      S.tag(g2, hard(t, T.s2 + 0.9, 9.7), 'ARM (ON THE CAR)', ...arm, -20, 190, 48, '#ffffff'); S.tag(g2, hard(t, 9.7, 11.6), 'BOX MOVES WITH THE DOOR', ...boxP, 30, 220, 46, '#ffffff');
+      if (t > 10.2 && t < 12.1) { S.tag(g2, 1, 'BUMP', ...bump0, -60, -170, 50, '#ff7a3d'); }
+      if (t > 10.9) S.tag(g2, 1, 'DIP', ...dip1, 60, 210, 52, '#7dff9a');
+      if (t > 12.25) { burst(g2, Math.max(0, 1 - Math.abs(t - DROPS[2]) / 0.35), rT[0], rT[1], 40, 70); big(g2, 'ROLLERS DROP INTO A DIP', '#7dff9a'); }
+      const pushing = t > 9.0 && t < 12.3; if (pushing) { const b = scW(BOXG, G.BOX_HL + 6, 0, 12); arrowC(g2, 1, b[0] - 60, b[1] + 330, b[0] + 120, b[1] + 330, 22, '#ffffff'); }
+      gauge2(g2, 1, phi); }
+    if (s3) { S.tag(g2, 1, 'DIP', ...dip1, 60, 210, 48, '#7dff9a'); const lightA = (t > 14.6 && t < 16.0) || (t > 16.9 && t < 17.4); const back = (t > 16.0 && t < 16.7) || (t > 17.4 && t < 17.95);
+      const bx = scW(BOXG, G.BOX_HL + 6, 0, 12);
+      if (t < 18.3) { S.tag(g2, hard(t, 14.3, 18.3), 'BUMP', ...bump1, 40, -190, 50, '#ff7a3d'); }
+      if (lightA) { arrowC(g2, 1, bx[0] - 60, bx[1] + 330, bx[0] + 60, bx[1] + 330, 18, '#ffffff'); big(g2, t < 16 ? 'CLIMB = SQUEEZE THE SPRINGS' : 'LIGHT PUSH: NOT ENOUGH', '#ff7a3d'); }
+      if (back) { arrowC(g2, 1, bx[0] + 60, bx[1] + 330, bx[0] - 60, bx[1] + 330, 20, '#7dff9a'); big(g2, 'SPRINGS PUSH IT BACK', '#7dff9a'); }
+      if (t > 18.3 && t < 19.65) { arrowC(g2, 1, bx[0] - 80, bx[1] + 330, bx[0] + 150, bx[1] + 330, 28, '#ffffff'); big(g2, 'PUSH HARDER', '#ffffff'); }
+      if (t > 19.6) { burst(g2, Math.max(0, 1 - Math.abs(t - DROPS[3]) / 0.35), rT[0], rT[1], 40, 70); big(g2, 'NEXT DIP: FULLY OPEN', '#7dff9a'); S.tag(g2, 1, 'END STOP', ...stopP, 50, -170, 48, '#ffffff'); }
+      gauge2(g2, 1, phi); }
+  }
+  K.TXT.step(g2, s1, 1, 'AN ARM + A BOX', 64);
+  K.TXT.step(g2, s2, 2, 'SPRINGS PRESS ROLLERS ON IT', 56);
+  K.TXT.step(g2, s3, 3, 'TO MOVE, THEY MUST CLIMB', 60);
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
