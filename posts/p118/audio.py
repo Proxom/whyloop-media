@@ -34,9 +34,9 @@ for i in range(1, len(KN)):
         if (a[2] - crest) * (b[2] - crest) < 0: put(tock(230), b[0], gain=0.22)
 for d in [0.95, 7.2, 12.3, 19.6]: put(thump(105), d, gain=0.6); put(tock(260), d, gain=0.3)
 put(thump(120), 19.62, gain=0.35)
-for c in [4.6, 24.6]: put(thump(70), c, gain=0.75); put(tock(160), c, gain=0.25)
+for c in [4.6, 26.0]: put(thump(70), c, gain=0.75); put(tock(160), c, gain=0.25)
 for c in [16.6, 17.9]: put(thump(95), c, gain=0.35)
-for c0, c1 in [(0.25, 0.95), (3.4, 4.6), (5.2, 7.2), (22.6, 24.6)]:
+for c0, c1 in [(0.25, 0.95), (3.4, 4.6), (5.2, 7.2), (24.9, 26.0)]:
     n = int((c1 - c0) * SR); put(bandnoise(n, 70, 260) * np.sin(np.linspace(0, np.pi, n)) ** 1.2, c0, gain=0.12)
 def note(m): return 440 * 2 ** ((m - 69) / 12)
 chords = [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]] * 2; seg = DUR / 8; mus = np.zeros(N)
