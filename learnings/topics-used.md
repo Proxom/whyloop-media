@@ -99,6 +99,7 @@ Update this file every time a video is scheduled.
 | 2026-12-18 17:00 | p116 | Why does the hood only pop up this far | hood safety catch | car hood latch, bonnet catch, secondary hood latch, hood release, FMVSS 113 second latch (scheduled 16 Dec 10:09 run, Metricool 470930938) |
 | 2026-12-19 17:00 | p117 | Why do locking pliers stay locked | locking pliers | vise-grip, mole grips, vise grips, over-center toggle clamp (scheduled 17 Dec 10:13 run, Metricool 472607377) |
 | 2026-12-20 17:00 | p118 | Why does a car door stop halfway | door check | door checker, door check strap/arm/link, car door stop, door detent (spring rollers in dips; scheduled 18 Dec 10:09 run, Metricool 474250182) |
+| 2026-12-21 17:00 | p119 | Why does a pipe wrench grip harder | pipe wrench | Stillson wrench, stillsons, pipe spanner, self-tightening hook jaw (frame pinned to the handle tips the hook jaw down; scheduled 19 Dec 10:09 run, Metricool 475719751) |
 
 Not published (never count as used, but do not re-pitch without a new concept): p023 ratchet-and-pawl, p025 differential, p030 ball bearing alt, p031 Geneva 3D, p033 scissor lift, p042b combination lock alt, p047/p063 stapler, p055 door latch, p057 gas cap, p061 bike quick release.
 
