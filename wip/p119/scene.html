@@ -1,0 +1,184 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p119 pipe wrench "WHY DOES IT / GRIP HARDER?" (group E, track A). Built from kit/kit.js. Units mm.
+// The wrench lies level around a pipe that stands up out of a floor flange on a workbench. WL local xy = the wrench plane (kin.py coords),
+// local z = up. kin.json rows: [t, alpha, beta, psi, phiPipe, shot, pull, force]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK, R = G.R, P = G.P;
+const st = K.makeKit({ fov: 30, bg: 0x1a1d22, envIntensity: 1.1, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  forged: phys({ color: 0x9aa1aa, metalness: 1, roughness: 0.38, envMapIntensity: 1.3, bumpMap: K.grainTex(5, 18), bumpScale: 0.05 }),
+  jaw: phys({ color: 0xb4bac2, metalness: 1, roughness: 0.32, envMapIntensity: 1.35, bumpMap: K.grainTex(8, 14), bumpScale: 0.03 }),
+  frame: phys({ color: 0x5d646d, metalness: 0.9, roughness: 0.45, envMapIntensity: 1.1, bumpMap: K.grainTex(11, 20), bumpScale: 0.06 }),
+  paint: phys({ color: 0xb3261c, metalness: 0.1, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
+  black: phys({ color: 0x1d1f22, metalness: 0.2, roughness: 0.6 }),
+  pin: KM.brass, screw: KM.machined,
+  galv: phys({ color: 0xb7bdc2, metalness: 1, roughness: 0.42, envMapIntensity: 1.2, bumpMap: K.grainTex(21, 26), bumpScale: 0.08 }),
+  galvIn: phys({ color: 0x4a4f55, metalness: 0.8, roughness: 0.6, side: THREE.BackSide }),
+  cast: phys({ color: 0x3b3f45, metalness: 0.7, roughness: 0.55, bumpMap: K.grainTex(4, 30), bumpScale: 0.15 }),
+  mark: phys({ color: 0xffd21f, metalness: 0, roughness: 0.5, emissive: 0x332600 }),
+};
+// ---------- workbench (wood) ----------
+const BENCH = -72;
+{ const t = S.woodTex(7, 0); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.2, 1.2); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), phys({ map: t, roughness: 0.75, bumpMap: t, bumpScale: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.y = BENCH; m.receiveShadow = true; scene.add(m); }
+const ROT = new THREE.Group(); ROT.rotation.y = -0.2; scene.add(ROT);
+const WL = new THREE.Group(); WL.rotation.x = -Math.PI / 2; ROT.add(WL);          // world-fixed wrench-plane frame (pipe axis = local z)
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 0.6, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const cylZ = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };   // axis = local z
+const cylY = (r, h, mat, seg = 32) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), mat);                                         // axis = local y
+// ---------- floor flange + pipe (pipe group turns by phiPipe) ----------
+const Z0 = BENCH;   // bench in WL local z
+{ const f = add(cylZ(44, 7, M.cast, 48), WL); f.position.z = Z0 + 3.5; const hub = add(cylZ(R + 6, 20, M.cast, 48), WL); hub.position.z = Z0 + 10;
+  for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; const s = add(cylZ(4.2, 3, M.screw, 16), WL); s.position.set(Math.cos(a) * 34, Math.sin(a) * 34, Z0 + 8.5); } }
+const PIPE = new THREE.Group(); WL.add(PIPE);
+const PTOP = 46;
+{ const ri = R - 3.4; const prof = [[ri, Z0 + 12], [R, Z0 + 12], [R, PTOP - 0.8], [R - 0.8, PTOP], [ri + 0.6, PTOP], [ri, PTOP - 0.6]];
+  const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 96); g.rotateX(Math.PI / 2);
+  add(new THREE.Mesh(g, M.galv), PIPE);
+  for (let z = PTOP - 16; z < PTOP - 2; z += 1.8) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(R - 0.2, 0.42, 6, 64), M.galv), PIPE); r.position.z = z; }
+  // yellow paint mark: a dab on the top rim + a stripe down the side (shows the pipe turning)
+  const MA = 2.2;   // mark angle (rad, in the pipe frame)
+  const dab = add(new THREE.Mesh(new THREE.BoxGeometry(6.5, 4.6, 1.2), M.mark), PIPE); dab.position.set(Math.cos(MA) * (R - 1.7), Math.sin(MA) * (R - 1.7), PTOP + 0.2); dab.rotation.z = MA;
+  const str = add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 5, 34), M.mark), PIPE); str.position.set(Math.cos(MA) * (R + 0.4), Math.sin(MA) * (R + 0.4), PTOP - 26); str.rotation.z = MA; }
+// ---------- wrench: WR (psi about the pipe axis) > HND (beta about the heel contact) > HIN (handle coords) > HK (alpha about P) > HKIN (hook coords)
+const ZW = 0;
+const WR = new THREE.Group(); WL.add(WR); WR.position.z = ZW;
+const HND = new THREE.Group(); HND.position.set(0, -R, 0); WR.add(HND);
+const HIN = new THREE.Group(); HIN.position.set(0, R, 0); HND.add(HIN);
+const HK = new THREE.Group(); HK.position.set(P[0], P[1], 0); HIN.add(HK);
+const HKIN = new THREE.Group(); HKIN.position.set(-P[0], -P[1], 0); HK.add(HKIN);
+// handle: heel jaw + column (forged steel), red handle bar with a black end + hang hole
+add(ext(G.HEEL, -7, 7, M.jaw, 0.7), HIN);
+add(ext(G.COLUMN, -6, 6, M.forged, 0.9), HIN);
+{ const bar = G.BAR; add(ext(bar, -5.5, 5.5, M.paint, 1.6, [S.circle(25, -318, 5, 24)]), HIN);
+  add(ext([[17.3, -300], [33.1, -300], [33, -330], [17, -330]], -5.8, 5.8, M.black, 1.6, [S.circle(25, -318, 5, 24)]), HIN);
+  add(ext([[19, -118], [31, -118], [30.2, -292], [19.8, -292]], 5.4, 6.4, M.paint, 0.5), HIN); add(ext([[19, -118], [31, -118], [30.2, -292], [19.8, -292]], -6.4, -5.4, M.paint, 0.5), HIN); }
+// hook body: hook jaw, threaded shank (cylinder), knurled nut, frame plates (top + bottom, window for the nut), pivot pin, stop bar
+const SXC = (G.SX[0] + G.SX[1]) / 2, YB = R + G.GAP;
+add(ext(G.JAW, -7.5, 7.5, M.jaw, 0.8), HKIN);
+{ const top = YB + 6, bot = -84; const s = add(cylY(4.2, top - bot, M.screw, 24), HKIN); s.position.set(SXC, (top + bot) / 2, 0);
+  for (let y = -82; y < -40; y += 2.0) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.5, 6, 20), M.screw), HKIN); r.rotation.x = Math.PI / 2; r.position.set(SXC, y, 0); }
+  const n = add(cylY(8.2, 15.4, M.forged, 40), HKIN); n.position.set(SXC, -58, 0);
+  for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; const rib = add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 15.6, 1.3), M.forged), HKIN); rib.position.set(SXC + Math.cos(a) * 8.2, -58, Math.sin(a) * 8.2); rib.rotation.y = -a; } }
+{ const win = [[SXC - 10.5, -49], [SXC + 10.5, -49], [SXC + 10.5, -67], [SXC - 10.5, -67]].reverse();
+  const pl = G.PLATE.slice(0, -1);
+  add(ext(pl, 7.2, 10.2, M.frame, 0.7, [win]), HKIN); add(ext(pl, -10.2, -7.2, M.frame, 0.7, [win]), HKIN);
+  add(ext(G.STOP.slice(0, -1), -7.2, 7.2, M.frame, 0.4), HKIN);
+  const pin = add(cylZ(4, 22.4, M.pin, 24), HKIN); pin.position.set(P[0], P[1], 0);
+  for (const zz of [11.2, -11.2]) { const c = add(cylZ(5.2, 1.6, M.pin, 24), HKIN); c.position.set(P[0], P[1], zz); } }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 0, 0), 170, { key: 2.2, rim: 1.6, fill: 0.55 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[5] !== b[5]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const rad = (d) => d * Math.PI / 180;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, al, be, ps, ph] = k;
+  WR.rotation.z = rad(ps); HND.rotation.z = rad(be); HK.rotation.z = rad(al); PIPE.rotation.z = rad(ph);
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera (targets in WL-local xy) ----------
+WL.updateMatrixWorld(true);
+const wpt = (x, y, z = 0) => { ROT.updateMatrixWorld(true); return WL.localToWorld(V(x, y, z)); };
+const ck = (t, p, dist, el, az) => { const w = wpt(p[0], p[1], 0); return [t, w.x, w.y, w.z, dist, el, az]; };
+const CAMK = [ck(0, [10, -8], 640, 71, 0), ck(T.cutIn - 0.01, [10, -8], 620, 71, 2),
+  ck(T.s1, [8, -10], 430, 73, -3), ck(T.s2 - 0.01, [8, -10], 410, 73, 0),
+  ck(T.s2, [10, -22], 600, 71, -2), ck(T.s3 - 0.01, [10, -22], 570, 71, 1),
+  ck(T.s3, [14, -30], 640, 71, -3), ck(T.s4 - 0.01, [14, -30], 620, 71, 0),
+  ck(T.s4, [14, -30], 640, 71, 2), ck(T.ans - 0.01, [14, -30], 620, 71, 0),
+  ck(T.ans, [12, -40], 700, 71, 0), ck(LOOP - 0.9, [10, -10], 650, 71, 1), ck(LOOP, [10, -8], 640, 71, 0)];
+// ---------- overlay ----------
+const hk = (x, y, z = 8) => K.screenOf(st, HKIN, x, y, z), hd = (x, y, z = 7) => K.screenOf(st, HIN, x, y, z);
+const pp = (x, y, z = PTOP) => K.screenOf(st, PIPE, x, y, z), pw = (x, y, z = PTOP) => K.screenOf(st, WL, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function arcArrow(g2, a, c, r, a0, a1, color = '#ffffff', w = 16) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; const dir = Math.sign(a1 - a0);
+  g2.strokeStyle = '#1c0f00'; g2.lineWidth = w + 10; g2.beginPath(); g2.arc(c[0], c[1], r, a0, a1, dir < 0); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = w; g2.beginPath(); g2.arc(c[0], c[1], r, a0, a1, dir < 0); g2.stroke();
+  const ex = c[0] + r * Math.cos(a1), ey = c[1] + r * Math.sin(a1), tx = -Math.sin(a1) * dir, ty = Math.cos(a1) * dir, nx = Math.cos(a1), ny = Math.sin(a1), s = w * 1.7;
+  g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(ex + tx * s * 1.4, ey + ty * s * 1.4); g2.lineTo(ex + nx * s, ey + ny * s); g2.lineTo(ex - nx * s, ey - ny * s); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function dot(g2, a, p, color = '#ffd21f', r = 15) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.fillStyle = color; g2.strokeStyle = '#111'; g2.lineWidth = 5; g2.beginPath(); g2.arc(p[0], p[1], r, 0, 7); g2.fill(); g2.stroke(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 40, r1 = 74) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function seg2(g2, a, p, q, color = '#ffd21f', w = 6, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; if (dash) g2.setLineDash(dash);
+  g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.lineWidth = w + 6; g2.beginPath(); g2.moveTo(...p); g2.lineTo(...q); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = w; g2.stroke(); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 68) => S.outlined(g2, text, S.CX, y, size, color);
+// gap marker: a yellow bracket between the hook teeth and the top of the pipe (in the open frame: hook tip above (0, R))
+function gapMark(g2, a, label = true) { if (a <= 0) return; const top = hk(-2, YB, 8), bot = pw(-2, R, 8); const L = Math.hypot(top[0] - bot[0], top[1] - bot[1]);
+  const lx = Math.min(top[0], bot[0]) - 150; seg2(g2, a, [lx, top[1]], [top[0] - 6, top[1]], '#ffd21f', 5); seg2(g2, a, [lx, bot[1]], [bot[0] - 6, bot[1]], '#ffd21f', 5);
+  if (label && L > 6) S.tag(g2, a, 'GAP', lx, (top[1] + bot[1]) / 2, -20, 0, 50, '#ffd21f'); }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, al, be, ps, ph, shot, pull, fo] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = t >= T.ans ? 1 : 0;
+  const c = pw(0, 0, PTOP), pR = Math.hypot(pw(R, 0)[0] - c[0], pw(R, 0)[1] - c[1]);
+  const hookP = hk(4, YB + 7), heelP = hd(4, -R - 8), pinP = hk(P[0], P[1], 12), nutP = hk(SXC, -58, 9);
+  const gripA = hd(25, -140), gripB = hd(25, -120);
+  const pullArrow = (a, s = 1, dir = 1) => { const L = 190 * s; const u = [hd(125, -140)[0] - gripA[0], hd(125, -140)[1] - gripA[1]]; const n = Math.hypot(...u);
+    arrowC(g2, a, gripA[0] - (dir > 0 ? 0 : 0), gripA[1], gripA[0] + dir * u[0] / n * L, gripA[1] + dir * u[1] / n * L, 26 * Math.min(1.25, 0.7 + 0.4 * s), '#ffffff'); };
+  const markP = pp(Math.cos(2.2) * (R - 1.7), Math.sin(2.2) * (R - 1.7), PTOP + 1);
+  // contact points (hook teeth on the pipe top, heel teeth on the bottom) and squeeze arrows toward the pipe centre
+  const cH = (() => { const ang = rad(90 + al + be + ps); return pw(Math.cos(ang) * R, Math.sin(ang) * R, 8); })();
+  const cL = (() => { const ang = rad(-90 + be * 0 + ps); return pw(Math.cos(ang) * R, Math.sin(ang) * R, 8); })();
+  const c8 = pw(0, 0, 8); const squeeze = (a, s) => { for (const q of [cH, cL]) { const u = [c8[0] - q[0], c8[1] - q[1]], n = Math.hypot(...u); const L = 70 + 90 * s; arrowC(g2, a, q[0] - u[0] / n * (L + 6), q[1] - u[1] / n * (L + 6), q[0] - u[0] / n * 6, q[1] - u[1] / n * 6, 16 + 10 * s, '#ff7a3d'); } };
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'WHY DOES IT', 'GRIP HARDER?', 112); K.TXT.circle(g2, t > 0.3 ? 1 : 0, hookP[0], hookP[1] + 10, 95, [-210, 250]);
+    pullArrow(pull > 0.5 ? 1 : 0, 1, 1); pullArrow(pull < -0.5 ? 1 : 0, 0.8, -1);
+    burst(g2, Math.max(0, 1 - Math.abs(t - H.pB) / 0.3), cH[0], cH[1]);
+    if (t > H.tA && t < H.rA) arcArrow(g2, 1, c, pR + 46, rad(-200), rad(-200) - 0.9, '#7dff9a', 14); }
+  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'HOOK JAW', ...hookP, 60, -130, 54, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 0.45, T.s2), 'HEEL JAW', ...heelP, -60, 120, 52, '#ffffff');
+    const wig = t > T.w0 - 0.2 && t < T.w1 + 0.2 ? 1 : 0; dot(g2, wig, pinP, '#7dff9a', 16); if (wig) S.tag(g2, 1, 'PIN', ...pinP, 70, 20, 50, '#7dff9a');
+    if (wig) { const tp = hk(-16, YB + 12); arrowC(g2, 1, tp[0], tp[1] - 30, tp[0], tp[1] - 110, 18, '#ffffff'); arrowC(g2, 1, tp[0], tp[1] + 10, tp[0], tp[1] + 90, 18, '#ffffff'); }
+    gapMark(g2, t > T.s1 + 0.9 ? 1 : 0); if (t > T.s1 + 0.9) { const gb = pw(-2, R, 8); S.tag(g2, 1, 'DRAWN BIGGER', Math.min(hk(-2, YB, 8)[0], gb[0]) - 150, gb[1], -20, 80, 44, '#ffffff'); }
+    if (t > T.w0) big(g2, 'IT ROCKS ON THIS PIN', '#7dff9a'); }
+  if (s2) { dot(g2, 1, pinP, '#7dff9a', 15);
+    const open = hk(-19, YB, 8), open2 = hk(44, YB, 8); if (t < T.pB + 0.6) { const o1 = K.screenOf(st, HIN, -19, YB, 8), o2 = K.screenOf(st, HIN, 44, YB, 8); }
+    pullArrow(pull > 0.5 && t < T.pB + 0.9 ? 1 : 0, 1, 1); if (t > T.pA - 0.3 && t < T.pB + 0.9) S.tag(g2, 1, 'PULL', ...gripA, 40, -230, 54, '#ffffff');
+    gapMark(g2, t < T.pB ? 1 : 0, t < T.pA + 0.6);
+    if (t > T.pA && t < T.pB + 0.2) { const a0 = hk(-6, YB + 70, 8), a1 = hk(-6, YB + 18, 8); arrowC(g2, 1, a0[0], a0[1], a1[0], a1[1], 18, '#ffd21f'); }
+    for (const q of [cH, cL]) burst(g2, Math.max(0, 1 - Math.abs(t - T.pB) / 0.35), q[0], q[1]);
+    if (t > T.pB - 0.05) { squeeze(1, 0.2); big(g2, 'THE TEETH BITE IN', '#ffd21f'); }
+    else if (t > T.pA - 0.3) big(g2, 'IT PIVOTS ON THE PIN', '#7dff9a'); }
+  if (s3) { const ss = fo; pullArrow(1, 0.55 + 0.75 * ss, 1); squeeze(1, ss);
+    if (t < T.tA - 0.1) { S.tag(g2, 1, 'HARDER PULL', ...gripA, 40, -230, 54, '#ffffff'); S.tag(g2, 1, 'HARDER SQUEEZE', ...cL, -120, 110, 54, '#ff7a3d'); }
+    else { const tw = Math.min(1, (t - T.tA) / (T.tB - T.tA)); arcArrow(g2, t < T.tB + 0.3 ? 1 : 0, c, pR + 52, rad(-150), rad(-150) - 1.2, '#7dff9a', 14); dot(g2, 1, markP, '#ffd21f', 12);
+      S.tag(g2, 1, 'PAINT MARK', ...markP, -90, 70, 48, '#ffd21f'); big(g2, 'THE PIPE TURNS WITH IT', '#7dff9a'); } }
+  if (s4) { const g = al < G.A_C * 0.7;
+    pullArrow(pull < -0.5 && t < T.bA ? 1 : 0, 0.8, -1); if (t > T.rA - 0.3 && t < T.bA) S.tag(g2, 1, 'PUSH BACK', ...gripA, -40, -230, 52, '#ffffff');
+    if (t > T.rB - 0.1) gapMark(g2, 1, t < T.bA + 0.6);
+    const ref = pw(Math.cos(2.2 + rad(G.TURN)) * (R + 12), Math.sin(2.2 + rad(G.TURN)) * (R + 12), PTOP + 1), refI = pw(Math.cos(2.2 + rad(G.TURN)) * (R - 6), Math.sin(2.2 + rad(G.TURN)) * (R - 6), PTOP + 1);
+    if (t > T.bA - 0.2) { seg2(g2, 1, refI, ref, '#7dff9a', 6, [10, 8]); dot(g2, 1, markP, '#ffd21f', 12); S.tag(g2, 1, 'PIPE STAYS', ...ref, -80, 90, 50, '#7dff9a');
+      if (t < T.bB + 0.3) arcArrow(g2, 1, c, pR + 70, rad(-150) - 1.0, rad(-150) + 0.05, '#ffffff', 12); }
+    if (t > T.bA - 0.2) big(g2, 'THE TEETH SLIDE BACK', '#ffffff'); else if (t > T.rB - 0.1) big(g2, 'THE JAW ROCKS OPEN', '#ffd21f'); }
+  K.TXT.step(g2, s1, 1, 'THE TOP JAW IS LOOSE', 64);
+  K.TXT.step(g2, s2, 2, 'PULL = THE JAWS CLOSE', 64);
+  K.TXT.step(g2, s3, 3, 'PULL HARDER = SQUEEZE HARDER', 54);
+  K.TXT.step(g2, s4, 4, 'PUSH BACK = IT LETS GO', 62);
+  if (an) { const yy = 470; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'YOUR PULL IS THE CLAMP', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'PULL HARDER = GRIP HARDER', S.CX, yy + 85, 58, '#ffd21f'); g2.restore(); }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
