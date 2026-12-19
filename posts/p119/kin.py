@@ -10,14 +10,14 @@ from shapely.geometry import Polygon, Point, LineString
 from shapely import affinity
 FPS_K = 120
 VO = [d['dur'] for d in json.load(open('vo/vo.json'))]
-T = dict(vo0=0.5, cutIn=3.4, s1=3.4, vo1=3.55, w0=4.1, w1=6.5, s2=6.95, vo2=7.1, pA=8.6, pB=9.9, s3=12.4, vo3=12.55, fA=12.7, fB=14.3,
-         tA=14.9, tB=17.3, s4=17.95, vo4=18.1, rA=18.6, rB=19.3, bA=19.5, bB=21.7, ans=22.45, vo5=22.6)
-LOOP = 25.6
+T = dict(vo0=0.5, cutIn=3.4, s1=3.4, vo1=3.55, w0=4.1, w1=6.9, s2=7.4, vo2=7.55, pA=8.0, pB=9.35, s3=13.45, vo3=13.6, fA=13.75, fB=15.35, tA=15.95, tB=18.35, s4=19.0, vo4=19.15, rA=19.65, rB=20.35, bA=20.55, bB=22.75, ans=23.5, vo5=23.65, aA=24.0, aB=24.5, oA=25.5, oB=25.95)
+LOOP = 26.65
 HOOK = dict(pA=0.12, pB=0.55, tA=0.6, tB=1.25, rA=1.45, rB=1.85, bA=1.95, bB=2.9)
 starts = [T['vo0'], T['vo1'], T['vo2'], T['vo3'], T['vo4'], T['vo5']]; nxt = [T['cutIn'], T['s2'], T['s3'], T['s4'], T['ans'], LOOP - 1.25]
+nxt[4] = T['ans']
 for i in range(6): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
 R = 16.7                     # 1 inch pipe (33.4 mm OD)
-GAP = 4.0                    # open gap at the hook teeth (real ~3 mm, drawn bigger)
+GAP = 7.0                    # open gap at the hook teeth (real ~3 mm, drawn bigger)
 P = np.array([26.0, -24.0])  # frame pin on the rear of the heel jaw
 TURN = 32.0                  # degrees the pipe turns per pull in the story (hook: 25)
 def teeth(x0, x1, y, h, down, n):      # saw-tooth jaw face, tips on y; body side = +h (down=True: teeth point down, body above)
@@ -63,7 +63,7 @@ JAW, SHANK, NUT, JAWPTS = hook_parts(tilt)
 # stop bar on the frame's lower part (between the plates, left of the handle column): touches the column at alpha_c + 1.5 deg
 def stop_poly(x): return Polygon([(x - 3, -92), (x, -92), (x, -70), (x - 3, -70)])
 def stop_gap(x, a): return xf(stop_poly(x), a, P).distance(HANDLE)
-lo, hi = -10.0, 13.5
+lo, hi = -40.0, 13.5
 for _ in range(60):
     m = (lo + hi) / 2; (lo, hi) = (m, hi) if stop_gap(m, A_C0 + 1.5) > 1e-6 else (lo, m)
 STOPX = lo
@@ -86,7 +86,8 @@ def state(t):   # -> alpha, beta, psi, phiP, shot, pull (0 none / 1 pull / -1 pu
         fo = 0.35 + 0.65 * ease((t - T['fA']) / (T['fB'] - T['fA'])); p = seg(t, T['tA'], T['tB'], 0, TURN); return A_C, BETA, p, p, 3, 1, fo
     if t < T['bA']: f = 1 - ease((t - T['rA']) / (T['rB'] - T['rA'])); return A_C * f, BETA * f, TURN, TURN, 4, -1 if t > T['rA'] - 0.3 else 0, 0
     if t < T['ans']: return 0, 0, seg(t, T['bA'], T['bB'], TURN, 0), TURN, 4, -1 if t < T['bB'] else 0, 0
-    return 0, 0, 0, 0, 5, 0, 0
+    if t < T['oA']: f = ease((t - T['aA']) / (T['aB'] - T['aA'])); return A_C * f, BETA * f, 0, 0, 5, 1 if t > T['aA'] - 0.3 else 0, 0
+    f = 1 - ease((t - T['oA']) / (T['oB'] - T['oA'])); return A_C * f, BETA * f, 0, 0, 5, -1 if t < T['oB'] + 0.2 else 0, 0
 # pipe angle wraps: the story pipe ends at TURN; at the loop it must match 0 -> the pipe mark is drawn modulo 90 deg? No: hook ends at 25, story at 40.
 # The pipe's paint mark is 4-fold symmetric (4 marks 90 deg apart) and 25+40+(25 more...) - see PIPE_SYM below.
 rows = []

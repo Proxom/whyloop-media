@@ -23,7 +23,7 @@ const KM = K.materials();
 const M = {
   forged: phys({ color: 0x9aa1aa, metalness: 1, roughness: 0.38, envMapIntensity: 1.3, bumpMap: K.grainTex(5, 18), bumpScale: 0.05 }),
   jaw: phys({ color: 0xb4bac2, metalness: 1, roughness: 0.32, envMapIntensity: 1.35, bumpMap: K.grainTex(8, 14), bumpScale: 0.03 }),
-  frame: phys({ color: 0x5d646d, metalness: 0.9, roughness: 0.45, envMapIntensity: 1.1, bumpMap: K.grainTex(11, 20), bumpScale: 0.06 }),
+  frame: phys({ color: 0x50565e, metalness: 0.85, roughness: 0.55, envMapIntensity: 1.1, bumpMap: K.grainTex(11, 40), bumpScale: 0.22 }),
   paint: phys({ color: 0xb3261c, metalness: 0.1, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 }),
   black: phys({ color: 0x1d1f22, metalness: 0.2, roughness: 0.6 }),
   pin: KM.brass, screw: KM.machined,
@@ -95,6 +95,7 @@ let KK = null;
 function setScene(t) {
   const k = KK = kin(t); const [_, al, be, ps, ph] = k;
   WR.rotation.z = rad(ps); HND.rotation.z = rad(be); HK.rotation.z = rad(al); PIPE.rotation.z = rad(ph);
+  K.glow(HKIN, (t > T.s1 + 0.4 && t < T.s3) ? 0.55 : 0);
   K.shoot(st, CAMK, t);
 }
 // ---------- camera (targets in WL-local xy) ----------
@@ -106,7 +107,7 @@ const CAMK = [ck(0, [10, -8], 640, 71, 0), ck(T.cutIn - 0.01, [10, -8], 620, 71,
   ck(T.s2, [10, -22], 600, 71, -2), ck(T.s3 - 0.01, [10, -22], 570, 71, 1),
   ck(T.s3, [14, -30], 640, 71, -3), ck(T.s4 - 0.01, [14, -30], 620, 71, 0),
   ck(T.s4, [14, -30], 640, 71, 2), ck(T.ans - 0.01, [14, -30], 620, 71, 0),
-  ck(T.ans, [12, -40], 700, 71, 0), ck(LOOP - 0.9, [10, -10], 650, 71, 1), ck(LOOP, [10, -8], 640, 71, 0)];
+  ck(T.ans, [12, -40], 700, 71, 0), ck(T.aA, [6, -6], 560, 69, 0), ck(T.oA, [4, 0], 470, 68, 2), ck(LOOP, [10, -8], 640, 71, 0)];
 // ---------- overlay ----------
 const hk = (x, y, z = 8) => K.screenOf(st, HKIN, x, y, z), hd = (x, y, z = 7) => K.screenOf(st, HIN, x, y, z);
 const pp = (x, y, z = PTOP) => K.screenOf(st, PIPE, x, y, z), pw = (x, y, z = PTOP) => K.screenOf(st, WL, x, y, z);
@@ -125,6 +126,7 @@ const big = (g2, text, color, y = 1395, size = 68) => S.outlined(g2, text, S.CX,
 // gap marker: a yellow bracket between the hook teeth and the top of the pipe (in the open frame: hook tip above (0, R))
 function gapMark(g2, a, label = true) { if (a <= 0) return; const top = hk(-2, YB, 8), bot = pw(-2, R, 8); const L = Math.hypot(top[0] - bot[0], top[1] - bot[1]);
   const lx = Math.min(top[0], bot[0]) - 150; seg2(g2, a, [lx, top[1]], [top[0] - 6, top[1]], '#ffd21f', 5); seg2(g2, a, [lx, bot[1]], [bot[0] - 6, bot[1]], '#ffd21f', 5);
+  g2.save(); g2.globalAlpha = 0.45 * a; g2.fillStyle = '#ffd21f'; g2.beginPath(); g2.moveTo(lx, top[1]); g2.lineTo(top[0], top[1]); g2.lineTo(bot[0], bot[1]); g2.lineTo(lx, bot[1]); g2.closePath(); g2.fill(); g2.restore();
   if (label && L > 6) S.tag(g2, a, 'GAP', lx, (top[1] + bot[1]) / 2, -20, 0, 50, '#ffd21f'); }
 function overlay(t) {
   const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, al, be, ps, ph, shot, pull, fo] = k;
@@ -132,9 +134,9 @@ function overlay(t) {
   const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = t >= T.ans ? 1 : 0;
   const c = pw(0, 0, PTOP), pR = Math.hypot(pw(R, 0)[0] - c[0], pw(R, 0)[1] - c[1]);
   const hookP = hk(4, YB + 7), heelP = hd(4, -R - 8), pinP = hk(P[0], P[1], 12), nutP = hk(SXC, -58, 9);
-  const gripA = hd(25, -140), gripB = hd(25, -120);
-  const pullArrow = (a, s = 1, dir = 1) => { const L = 190 * s; const u = [hd(125, -140)[0] - gripA[0], hd(125, -140)[1] - gripA[1]]; const n = Math.hypot(...u);
-    arrowC(g2, a, gripA[0] - (dir > 0 ? 0 : 0), gripA[1], gripA[0] + dir * u[0] / n * L, gripA[1] + dir * u[1] / n * L, 26 * Math.min(1.25, 0.7 + 0.4 * s), '#ffffff'); };
+  const gripA = hd(22, -100), gripB = hd(22, -90);
+  const pullArrow = (a, s = 1, dir = 1) => { const L = 190 * s; const u = [hd(122, -100)[0] - gripA[0], hd(122, -100)[1] - gripA[1]]; const n = Math.hypot(...u);
+    let ex = gripA[0] + dir * u[0] / n * L, ey = gripA[1] + dir * u[1] / n * L; if (ex > 880) { const k2 = (880 - gripA[0]) / (ex - gripA[0]); ex = 880; ey = gripA[1] + (ey - gripA[1]) * k2; } arrowC(g2, a, gripA[0], gripA[1], ex, ey, 26 * Math.min(1.25, 0.7 + 0.4 * s), '#ffffff'); };
   const markP = pp(Math.cos(2.2) * (R - 1.7), Math.sin(2.2) * (R - 1.7), PTOP + 1);
   // contact points (hook teeth on the pipe top, heel teeth on the bottom) and squeeze arrows toward the pipe centre
   const cH = (() => { const ang = rad(90 + al + be + ps); return pw(Math.cos(ang) * R, Math.sin(ang) * R, 8); })();
@@ -144,20 +146,20 @@ function overlay(t) {
     pullArrow(pull > 0.5 ? 1 : 0, 1, 1); pullArrow(pull < -0.5 ? 1 : 0, 0.8, -1);
     burst(g2, Math.max(0, 1 - Math.abs(t - H.pB) / 0.3), cH[0], cH[1]);
     if (t > H.tA && t < H.rA) arcArrow(g2, 1, c, pR + 46, rad(-200), rad(-200) - 0.9, '#7dff9a', 14); }
-  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'HOOK JAW', ...hookP, 60, -130, 54, '#ffd21f');
-    S.tag(g2, hard(t, T.s1 + 0.45, T.s2), 'HEEL JAW', ...heelP, -60, 120, 52, '#ffffff');
-    const wig = t > T.w0 - 0.2 && t < T.w1 + 0.2 ? 1 : 0; dot(g2, wig, pinP, '#7dff9a', 16); if (wig) S.tag(g2, 1, 'PIN', ...pinP, 70, 20, 50, '#7dff9a');
+  if (s1) { S.tag(g2, hard(t, T.s1 + 0.2, T.s2), 'TOP JAW + FRAME', ...hookP, 40, -130, 50, '#ffd21f');
+    S.tag(g2, hard(t, T.s1 + 0.45, T.s2), 'BOTTOM JAW', ...heelP, -60, 120, 52, '#ffffff');
+    const wig = t > T.w0 - 0.2 && t < T.w1 + 0.2 ? 1 : 0; dot(g2, wig, pinP, '#7dff9a', 16); if (wig) { S.tag(g2, 1, 'PIN', ...pinP, 70, 20, 50, '#7dff9a'); arcArrow(g2, 1, pinP, 105, rad(255), rad(195), '#7dff9a', 12); }
     if (wig) { const tp = hk(-16, YB + 12); arrowC(g2, 1, tp[0], tp[1] - 30, tp[0], tp[1] - 110, 18, '#ffffff'); arrowC(g2, 1, tp[0], tp[1] + 10, tp[0], tp[1] + 90, 18, '#ffffff'); }
     gapMark(g2, t > T.s1 + 0.9 ? 1 : 0); if (t > T.s1 + 0.9) { const gb = pw(-2, R, 8); S.tag(g2, 1, 'DRAWN BIGGER', Math.min(hk(-2, YB, 8)[0], gb[0]) - 150, gb[1], -20, 80, 44, '#ffffff'); }
-    if (t > T.w0) big(g2, 'IT ROCKS ON THIS PIN', '#7dff9a'); }
+    if (t > T.w0) big(g2, 'ONE LOOSE PART: IT TIPS ON THE PIN', '#7dff9a', 1395, 56); }
   if (s2) { dot(g2, 1, pinP, '#7dff9a', 15);
     const open = hk(-19, YB, 8), open2 = hk(44, YB, 8); if (t < T.pB + 0.6) { const o1 = K.screenOf(st, HIN, -19, YB, 8), o2 = K.screenOf(st, HIN, 44, YB, 8); }
     pullArrow(pull > 0.5 && t < T.pB + 0.9 ? 1 : 0, 1, 1); if (t > T.pA - 0.3 && t < T.pB + 0.9) S.tag(g2, 1, 'PULL', ...gripA, 40, -230, 54, '#ffffff');
     gapMark(g2, t < T.pB ? 1 : 0, t < T.pA + 0.6);
-    if (t > T.pA && t < T.pB + 0.2) { const a0 = hk(-6, YB + 70, 8), a1 = hk(-6, YB + 18, 8); arrowC(g2, 1, a0[0], a0[1], a1[0], a1[1], 18, '#ffd21f'); }
+    if (t > T.pA && t < T.pB + 0.2) { const a0 = hk(-6, YB + 44, 8), a1 = hk(-6, YB + 16, 8); arrowC(g2, 1, a0[0], a0[1], a1[0], a1[1], 18, '#ffd21f'); }
     for (const q of [cH, cL]) burst(g2, Math.max(0, 1 - Math.abs(t - T.pB) / 0.35), q[0], q[1]);
     if (t > T.pB - 0.05) { squeeze(1, 0.2); big(g2, 'THE TEETH BITE IN', '#ffd21f'); }
-    else if (t > T.pA - 0.3) big(g2, 'IT PIVOTS ON THE PIN', '#7dff9a'); }
+    else if (t > T.pA - 0.3) { big(g2, 'HANDLE TURNS: TOP JAW TIPS DOWN', '#7dff9a', 1395, 58); S.tag(g2, 1, 'HANDLE', ...hd(20, -60, 7), -70, 40, 50, '#ffffff'); arcArrow(g2, 1, pinP, 105, rad(255), rad(195), '#7dff9a', 12); } }
   if (s3) { const ss = fo; pullArrow(1, 0.55 + 0.75 * ss, 1); squeeze(1, ss);
     if (t < T.tA - 0.1) { S.tag(g2, 1, 'HARDER PULL', ...gripA, 40, -230, 54, '#ffffff'); S.tag(g2, 1, 'HARDER SQUEEZE', ...cL, -120, 110, 54, '#ff7a3d'); }
     else { const tw = Math.min(1, (t - T.tA) / (T.tB - T.tA)); arcArrow(g2, t < T.tB + 0.3 ? 1 : 0, c, pR + 52, rad(-150), rad(-150) - 1.2, '#7dff9a', 14); dot(g2, 1, markP, '#ffd21f', 12);
@@ -170,11 +172,12 @@ function overlay(t) {
       if (t < T.bB + 0.3) arcArrow(g2, 1, c, pR + 70, rad(-150) - 1.0, rad(-150) + 0.05, '#ffffff', 12); }
     if (t > T.bA - 0.2) big(g2, 'THE TEETH SLIDE BACK', '#ffffff'); else if (t > T.rB - 0.1) big(g2, 'THE JAW ROCKS OPEN', '#ffd21f'); }
   K.TXT.step(g2, s1, 1, 'THE TOP JAW IS LOOSE', 64);
-  K.TXT.step(g2, s2, 2, 'PULL = THE JAWS CLOSE', 64);
+  K.TXT.step(g2, s2, 2, 'PULL = THE TOP JAW TIPS DOWN', 56);
   K.TXT.step(g2, s3, 3, 'PULL HARDER = SQUEEZE HARDER', 54);
   K.TXT.step(g2, s4, 4, 'PUSH BACK = IT LETS GO', 62);
   if (an) { const yy = 470; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
-    S.outlined(g2, 'YOUR PULL IS THE CLAMP', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'PULL HARDER = GRIP HARDER', S.CX, yy + 85, 58, '#ffd21f'); g2.restore(); }
+    S.outlined(g2, 'YOUR PULL IS THE CLAMP', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'PULL HARDER = GRIP HARDER', S.CX, yy + 85, 58, '#ffd21f'); g2.restore();
+    pullArrow(pull > 0.5 && t < T.oA ? 1 : 0, 1, 1); for (const q of [cH, cL]) burst(g2, Math.max(0, 1 - Math.abs(t - T.aB) / 0.35), q[0], q[1]); if (t > T.aB - 0.05 && t < T.oA) squeeze(1, 0.5); }
   K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
 }
 window.motionPx = (t) => 0;

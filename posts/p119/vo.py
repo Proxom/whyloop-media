@@ -4,8 +4,8 @@ from kokoro_onnx import Kokoro
 TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "Why does a pipe wrench grip harder, the harder you pull?",
- "The top jaw is loose. It can rock a little in its frame.",
- "Pull the handle, and it pivots against that loose jaw. The gap closes, and the teeth bite in.",
+ "The top jaw and its frame are one loose part. It can tip on this pin.",
+ "Pull: the handle turns on the pin and tips the top jaw down. The gap closes, the teeth bite in.",
  "Because your pull is what closes the jaws, a harder pull squeezes harder. And the pipe turns.",
  "Push back, and the jaw rocks open. The teeth slide, so you can grab again.",
  "So your pull is the clamp.",

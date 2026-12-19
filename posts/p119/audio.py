@@ -36,6 +36,7 @@ for c in [H['rB'] - 0.1, T['rB'] - 0.1]: put(tock(240), c, gain=0.22)
 def rasp(a, b, g):
     n = int((b - a) * SR); x = bandnoise(n, 90, 420); tt = np.arange(n) / SR; x *= (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * 7 * tt))) * np.sin(np.linspace(0, np.pi, n)) ** 0.5; put(x, a, gain=g)
 rasp(H['bA'], H['bB'], 0.12); rasp(T['bA'], T['bB'], 0.16)
+put(thump(115), T['aB'], gain=0.55); put(tock(270), T['aB'], gain=0.3); put(tock(240), T['oB'] - 0.1, gain=0.18)
 def note(m): return 440 * 2 ** ((m - 69) / 12)
 chords = [[45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59]] * 2; seg = DUR / 8; mus = np.zeros(N)
 for ci, ch in enumerate(chords):
