@@ -17,7 +17,7 @@ LOOP = 26.6
 HOOK = dict(b1A=0.5, b1B=0.72, b1C=1.1, b1D=1.4, b2A=1.7, b2B=1.92, b2C=2.3, b2D=2.6)
 starts = [T[f'vo{i}'] for i in range(6)]; nxt = [T['cutIn'], T['s2'], T['s3'], T['s4'], T['ans'], LOOP - 1.25]
 for i in range(6): assert starts[i] + VO[i] < nxt[i], ('VO overlap', i, round(starts[i] + VO[i], 2), nxt[i])
-R = 25.4; PLAY = 3.0                       # play drawn bigger (real: adjusted snug)
+R = 25.4; PLAY = 5.0                       # play drawn bigger (real: adjusted snug)
 RO = 34.0; YS = 10.0; YB = -18.0          # nose outer radius, split height upper dome / skirt, skirt bottom
 DOME_C = 8.0; TOP = DOME_C + RO           # outer dome arc centre y, top y = 42
 GAPH = 0.75                               # half-angle (rad) of the rear opening in the skirt (clamp passes here)
@@ -47,7 +47,7 @@ def slide(th):   # clamp travel s for lever angle th (deg, + = lifted, CCW): |K0
 TH_O = None
 for th in np.arange(10, 80, 0.25):
     s = slide(th); P = affinity.translate(CLAMP, *(s * d))
-    if min(x for x, y in P.exterior.coords) >= R + 1.5 or Polygon(P).distance(LineString([(R + 1.5, -60), (R + 1.5, 60)])) > 0 and Polygon(P).bounds[0] > R + 1.5:
+    if min(x for x, y in P.exterior.coords) >= R + 5.0:
         TH_O = float(th); break
 assert TH_O is not None
 S_O = slide(TH_O)
@@ -67,12 +67,12 @@ UPPER, SKIRT = nose_profile()
 def mirror_section(prof, side):   # lathe profile -> section polygon at z=0 on one side (x = side * r)
     return Polygon([(side * r, y) for r, y in prof]).buffer(0)
 SEC_NOSE = unary_union([mirror_section(UPPER, 1), mirror_section(UPPER, -1), mirror_section(SKIRT, -1)])   # rear skirt = opening
-PLATE_X0, PLATE_X1, PLATE_Y0 = 18.0, 330.0, 36.0
+PLATE_X0, PLATE_X1, PLATE_Y0 = 10.0, 330.0, 36.0
 SLOT = (50.0, 102.0)
 SEC_PLATE = box(PLATE_X0, PLATE_Y0, SLOT[0], TOP).union(box(SLOT[1], PLATE_Y0, PLATE_X1, TOP))
 SEC_BODY = SEC_NOSE.union(SEC_PLATE)
 CAVITY = Point(0, 0).buffer(R, 256).union(box(-R, -80, R, 0))     # socket cavity: sphere above the widest part, straight below
-WALL_Y0 = -14.0; WALL_X0 = 22.0
+WALL_Y0 = -14.0; WALL_X0 = 10.0
 # ball + mount
 NECK_R = 13.0; COLLAR = (-50.0, -42.0); PLATF = (-69.0, -50.0)
 BALLSET = Point(0, 0).buffer(R, 256).union(box(-NECK_R, -50, NECK_R, -18)).union(box(-20, COLLAR[0], 20, COLLAR[1])).union(box(-60, PLATF[0], 45, PLATF[1]))
