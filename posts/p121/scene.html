@@ -60,7 +60,7 @@ const ZS = BENCH + 24;   // socket bottom
   for (let i = 0; i < 3; i++) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(12.6, 0.35, 6, 48), M.satin), HEAD); r.position.z = ZS + 6 + i * 1.6; }
   const hd = add(latheX([[0, -9], [21, -9], [22.5, -7], [22.5, 7], [21, 9], [0, 9]], M.chrome, 'full', 64), HEAD); hd.rotation.y = -Math.PI / 2;           // head disc (axis z)
   const cap = add(cylZ(14, 1.2, M.satin, 48), HEAD); cap.position.z = 9.4;
-  add(boxM(-6, -16, 9, 6, -4, 14, M.satin, 2), HEAD);                                                                                                 // reversing lever
+  add(ext([[-4, -17], [4, -17], [5, -6], [-5, -6]], 9, 11.5, M.satin, 0.8), HEAD);                                                                                                 // reversing lever
   add(ext([[14, -8.5], [34, -6.5], [34, 6.5], [14, 8.5]], -6.5, 6.5, M.chrome, 1.2), HEAD);                                                          // neck
   add(boxM(30, -G.ARM[2], -5, G.ARM[1], G.ARM[2], 5, M.chrome, 1.2), HEAD); }                                                                       // arm (into the tube)
 const ARM = HEAD.children[HEAD.children.length - 1];
@@ -119,14 +119,15 @@ function setScene(t) {
   K.glow(BLK, (t > T.s1 + 1.2 && t < T.s2) || (t > T.tipA - 0.2 && t < T.relB) ? 0.7 : 0);
   K.glow(ARM, (t > T.s2 + 0.3 && t < T.s3) ? 0.5 : 0);
   K.shoot(st, CAMK, t);
+  for (const h of [H.snap + 0.07, T.hit]) { const u = t - h; if (u > 0 && u < 0.3) { const a = 2.2 * (1 - u / 0.3); st.camera.position.x += a * Math.sin(u * 140); st.camera.position.z += a * Math.cos(u * 115); st.camera.updateMatrixWorld(); } }
 }
 // ---------- camera (targets in the wrench frame at psi = 0: wrench (x, y) -> WL (y, -x)) ----------
 WL.updateMatrixWorld(true);
 const ck = (t, x, y, dist, el, az) => { const w = WL.localToWorld(V(y, -x, 0)); return [t, w.x, w.y, w.z, dist, el, az]; };
 const CAMK = [ck(0, 30, 0, 660, 57, 32), ck(T.cutIn - 0.01, 30, 0, 630, 58, 30),
   ck(T.cutIn, 150, 0, 760, 80, 0), ck(T.s1 + 2.2, 118, 0, 520, 82, 0), ck(T.s2 - 0.01, 112, 0, 470, 82, 0),
-  ck(T.s2, 116, 0, 360, 82, 0), ck(T.s3 - 0.01, 116, 0, 345, 82, 0),
-  ck(T.s3, 116, 0, 340, 82, 0), ck(T.tipA, 114, 0, 320, 83, 0), ck(T.relB, 114, 0, 310, 83, 0),
+  ck(T.s2, 96, 0, 390, 82, 0), ck(T.s3 - 0.01, 98, 0, 375, 82, 0),
+  ck(T.s3, 116, 0, 340, 82, 0), ck(T.tipA, 114, 0, 320, 83, 0), ck(T.relB, 114, 0, 310, 83, 0), ck(T.s4 - 0.01, 114, 0, 310, 83, 0),
   ck(T.s4, 285, 0, 600, 78, 0), ck(T.ans - 0.01, 290, 0, 585, 78, 0),
   ck(T.ans, 160, 0, 760, 80, 0), ck(T.back - 0.01, 160, 0, 740, 80, 0), ck(T.back, 30, 0, 670, 57, 32), ck(LOOP, 30, 0, 660, 57, 32)];
 // ---------- overlay ----------
@@ -146,9 +147,13 @@ function meter(g2, a, F, y = 1215) { if (a <= 0) return; g2.save(); g2.globalAlp
   row(y - 20, 'SPRING', 1.0, '#7dff9a'); row(y + 42, 'PULL', F, '#ff7a3d');
   const xs = x0 + W / 1.08; g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.setLineDash([8, 6]); g2.beginPath(); g2.moveTo(xs, y - 52); g2.lineTo(xs, y + 70); g2.stroke(); g2.restore(); }
 const big = (g2, text, color, y = 1395, size = 64) => S.outlined(g2, text, S.CX, y, size, color);
+function turnArrow(g2, a, x, y, R = 70) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; const a0 = 135 * Math.PI / 180, a1 = 45 * Math.PI / 180;
+  for (const [c, w] of [['rgba(0,0,0,0.8)', 14], ['#ff7a3d', 8]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.beginPath(); g2.arc(x, y, R, a0, a1, true); g2.stroke(); }
+  const ex = x + R * Math.cos(a1), ey = y + R * Math.sin(a1), tx = Math.sin(a1), ty = -Math.cos(a1); g2.fillStyle = '#ff7a3d'; g2.strokeStyle = '#000'; g2.lineWidth = 4; g2.beginPath();
+  g2.moveTo(ex + tx * 26, ey + ty * 26); g2.lineTo(ex - ty * 16, ey + tx * 16); g2.lineTo(ex + ty * 16, ey - tx * 16); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
 function overlay(t) {
   const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, psi, c, bx, by, bth, pdx, fdx, grip, fade, F] = k;
-  for (const x of [T.cutIn, T.s2, T.s3, T.s4, T.ans, T.back]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - x) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  for (const x of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - x) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09)); K.TXT.flash(g2, 0.22 * Math.max(0, 1 - Math.abs(t - T.back) / 0.09)); for (const h of [H.snap + 0.07, T.hit]) K.TXT.flash(g2, 0.28 * Math.max(0, 1 - Math.abs(t - h) / 0.07));
   const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = hard(t, T.ans, T.back);
   const blkP = bp(0, 0, 4.5), armP = hp(80, 0, 5), pivP = tp(P[0], P[1], RO), sprP = tp(200, 0, 9), tailP = hp(G.ARM[1] - 2, -G.ARM[2], 0), plP = tp(G.PFACE0 + pdx + 15, 0, 9.8);
   if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DOES IT KNOW', 'WHEN TO CLICK?', 98);
@@ -159,19 +164,21 @@ function overlay(t) {
     S.tag(g2, t > T.vo1 + 0.2 && t < T.vo1 + 3.6 ? 1 : 0, 'SPRING', ...sprP, 130, -120, 52, '#7dff9a');
     S.tag(g2, t > T.vo1 + 1.4 ? 1 : 0, 'BLOCK', ...blkP, 150, -40, 54, '#ffd21f');
     S.tag(g2, t > T.vo1 + 2.5 ? 1 : 0, "HEAD'S ARM", ...armP, -150, -60, 50, '#ffffff');
-    S.tag(g2, t > T.vo1 + 3.2 ? 1 : 0, 'PIVOT', ...pivP, 150, -60, 50, '#ffffff');
+    S.tag(g2, t > T.vo1 + 3.2 ? 1 : 0, 'PIVOT', ...pivP, 150, 70, 50, '#ffffff');
     if (t > T.vo1 + 0.6) { const a = plP; arrowC(g2, 1, a[0] + 70, a[1] + 110, a[0] + 70, a[1] + 10, 20, '#7dff9a'); }
-    if (t > T.vo1 + 3.6) { seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]); big(g2, 'IT HOLDS THE ARM STRAIGHT', '#ffffff', 1395, 60); } }
-  if (s2) { meter(g2, t > T.s2 + 0.3 ? 1 : 0, F); seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]);
+    if (t > T.vo1 + 3.6) { seg2(g2, 1, hp(45, 0, 12), hp(104, 0, 12), '#ffffff', 4, [14, 10]); big(g2, 'IT HOLDS THE ARM STRAIGHT', '#ffffff', 1395, 60); } }
+  if (s2) { meter(g2, t > T.s2 + 0.3 ? 1 : 0, F); seg2(g2, 1, hp(45, 0, 12), hp(104, 0, 12), '#ffffff', 4, [14, 10]);
+    if (t > T.fA) { turnArrow(g2, Math.min(1, F * 2), pivP[0], pivP[1], 95); S.tag(g2, 1, 'PIVOT: IT TRIES TO TURN', ...pivP, -130, -10, 46, '#ff7a3d'); }
     const a = tailP; arrowC(g2, t > T.fA ? 1 : 0, a[0] - 30 - 110 * F, a[1], a[0] + 18, a[1], 18 + 10 * F, '#ff7a3d');
-    S.tag(g2, t > T.fA ? 1 : 0, 'THE ARM PUSHES THE BLOCK', ...a, -60, -230, 46, '#ff7a3d');
+    S.tag(g2, t > T.fA ? 1 : 0, 'THE ARM PUSHES THE BLOCK', ...a, -110, -70, 46, '#ff7a3d');
     if (t > T.vo2 + 3.6) big(g2, 'SPRING WINS: ONE SOLID BAR', '#7dff9a', 1395, 60); }
-  if (s3) { meter(g2, 1, F); seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]);
+  if (s3) { meter(g2, 1, F); seg2(g2, 1, hp(45, 0, 12), hp(104, 0, 12), '#ffffff', 4, [14, 10]);
     if (t < T.tipA) big(g2, 'PULL BEATS THE SPRING', '#ff7a3d', 1395, 62);
-    if (t > T.tipA - 0.1 && t < T.relA) { S.tag(g2, 1, 'BLOCK TIPS', ...blkP, 150, 80, 52, '#ffd21f'); S.tag(g2, 1, 'ARM SWINGS', ...armP, -170, -40, 50, '#ffffff');
+    if (t > T.tipA - 0.1 && t < T.relA) { S.tag(g2, t > T.tipA + 0.6 ? 1 : 0, 'BLOCK TIPS', ...blkP, 150, 80, 52, '#ffd21f'); S.tag(g2, 1, 'ARM SWINGS', ...armP, -170, -40, 50, '#ffffff');
       if (t < T.hit) big(g2, 'SLOW MOTION', '#ffffff', 1395, 60); }
     const wallP = tp(G.ARM[1] - 2, RI, 0); const ca = Math.max(0, 1 - Math.abs(t - (T.click + 0.15)) / 0.5) * (t > T.hit ? 1 : 0); burst(g2, ca, wallP[0], wallP[1]);
-    if (t > T.hit) { big(g2, 'IT HITS THE TUBE: CLICK!', '#ffd21f', 1395, 64); } }
+    if (t > T.hit && t < T.relA) { big(g2, 'IT HITS THE TUBE: CLICK!', '#ffd21f', 1395, 64); S.tag(g2, 1, 'TUBE', ...tp(G.ARM[1] - 30, RI + 1.5, 0), 150, -40, 50, '#ffffff'); }
+    if (t >= T.relA) big(g2, 'LET GO: THE SPRING RESETS IT', '#7dff9a', 1395, 58); }
   if (s4) { const g0 = tp(G.GRIP[0] + 40, 0, G.GRIP[2]); S.tag(g2, 1, 'TWIST THE HANDLE', ...g0, -150, -70, 50, '#ffffff');
     if (t > T.twA) { arrowC(g2, 1, g0[0] + 90, g0[1] - 50, g0[0] + 90, g0[1] + 60, 18, '#ffffff'); const fp = tp(264 + fdx + 4, 0, 9.6); arrowC(g2, 1, fp[0] + 80, fp[1] + 40, fp[0] + 80, fp[1] - 60, 20, '#7dff9a');
       S.tag(g2, 1, 'SPRING SQUEEZED HARDER', ...tp(220, 0, 9), 120, 60, 46, '#7dff9a'); }
@@ -180,7 +187,7 @@ function overlay(t) {
   K.TXT.step(g2, s2, 2, 'PULL: THE ARM PUSHES', 64);
   K.TXT.step(g2, s3, 3, 'AT THE SETTING: IT TIPS', 62);
   K.TXT.step(g2, s4, 4, 'THE HANDLE SETS THE SPRING', 56);
-  if (an) { const yy = 560; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+  if (an) { const yy = 1180; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
     S.outlined(g2, 'THE SPRING SETS THE CLICK', S.CX, yy - 10, 60, '#ffffff'); S.outlined(g2, 'PULL BEATS IT: CLICK!', S.CX, yy + 85, 64, '#ffd21f'); g2.restore(); }
   K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
 }

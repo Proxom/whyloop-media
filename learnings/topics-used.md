@@ -101,6 +101,7 @@ Update this file every time a video is scheduled.
 | 2026-12-20 17:00 | p118 | Why does a car door stop halfway | door check | door checker, door check strap/arm/link, car door stop, door detent (spring rollers in dips; scheduled 18 Dec 10:09 run, Metricool 474250182) |
 | 2026-12-21 17:00 | p119 | Why does a pipe wrench grip harder | pipe wrench | Stillson wrench, stillsons, pipe spanner, self-tightening hook jaw (frame pinned to the handle tips the hook jaw down; scheduled 19 Dec 10:09 run, Metricool 475719751) |
 | 2026-12-22 17:00 | p120 | Why doesn't a trailer pop off the ball | trailer coupler | hitch coupler, ball coupler, tow ball coupling, trailer hitch latch, ball clamp (clamp slides under the ball's widest part; scheduled 20 Dec 10:09 run, Metricool 476848610) |
+| 2026-12-23 17:00 | p121 | How does a torque wrench know when to click | torque wrench | click torque wrench, micrometer torque wrench, trip block / pawl, break-over wrench (spring-loaded plunger holds a block against the head's pivot arm; scheduled 21 Dec 10:12 run, Metricool PENDING_ID) |
 
 Not published (never count as used, but do not re-pitch without a new concept): p023 ratchet-and-pawl, p025 differential, p030 ball bearing alt, p031 Geneva 3D, p033 scissor lift, p042b combination lock alt, p047/p063 stapler, p055 door latch, p057 gas cap, p061 bike quick release.
 
