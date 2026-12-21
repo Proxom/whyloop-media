@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "text": "How does a torque wrench know when to click?",
+  "dur": 1.813
+ },
+ {
+  "i": 1,
+  "text": "Inside, a spring pushes a small block against the head's arm. That holds the arm straight.",
+  "dur": 4.544
+ },
+ {
+  "i": 2,
+  "text": "When you pull, the bolt pushes the arm sideways into the block. Below the setting, the spring wins, so the wrench is one solid bar.",
+  "dur": 7.381
+ },
+ {
+  "i": 3,
+  "text": "At the setting, your pull beats the spring. The block tips, the arm swings, and it hits the tube. Click!",
+  "dur": 5.397
+ },
+ {
+  "i": 4,
+  "text": "Twist the handle to squeeze the spring harder, and it clicks later.",
+  "dur": 3.2
+ },
+ {
+  "i": 5,
+  "text": "The spring sets the click.",
+  "dur": 1.301
+ }
+]

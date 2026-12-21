@@ -1,0 +1,191 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p121 click torque wrench "HOW DOES IT KNOW / WHEN TO CLICK?" (group E, track A). Built from kit/kit.js. Units mm.
+// The wrench lies level on a socket over a bolt on a workbench. WL local xy = bench plane, local z = up.
+// Wrench frame: head centre (bolt axis) at 0, wrench axis +x (head -> handle). Tube frame = turned about the pivot P by -c (mirror of kin.py: the pull is -y).
+// kin.json rows: [t, psi, c, bx, by, bth, pdx, fdx, grip, fade, F, shot]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK, P = G.P, RI = G.RI, RO = G.RO;
+const st = K.makeKit({ fov: 30, bg: 0x1a1d22, envIntensity: 1.1, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  chrome: phys({ color: 0xe9edf2, metalness: 1, roughness: 0.14, envMapIntensity: 1.45, bumpMap: K.grainTex(5, 10), bumpScale: 0.02 }),
+  satin: phys({ color: 0xb9bfc7, metalness: 1, roughness: 0.32, envMapIntensity: 1.3, bumpMap: K.grainTex(8, 14), bumpScale: 0.03 }),
+  tube: phys({ color: 0x1f2a3a, metalness: 0.45, roughness: 0.34, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 1.2 }),
+  tubeIn: phys({ color: 0x5b6168, metalness: 0.8, roughness: 0.6, side: THREE.DoubleSide }),
+  grip: phys({ color: 0x1a1a1a, metalness: 0, roughness: 0.8, bumpMap: K.grainTex(3, 40), bumpScale: 0.3 }),
+  gripR: phys({ color: 0xc9381e, metalness: 0.1, roughness: 0.45, clearcoat: 0.6 }),
+  block: phys({ color: 0xffb21f, metalness: 0.6, roughness: 0.35, emissive: 0x3a2400, emissiveIntensity: 0.6 }),
+  plunger: KM.brass, spring: phys({ color: 0x9fc4ff, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.2 }),
+  screw: KM.machined, pin: KM.brass,
+  plate: phys({ color: 0x4a4f56, metalness: 0.85, roughness: 0.5, bumpMap: K.grainTex(4, 30), bumpScale: 0.15 }),
+  cut: phys({ color: 0xd2261d, metalness: 0, roughness: 0.55, side: THREE.DoubleSide }),
+  white: phys({ color: 0xf2f2f2, metalness: 0, roughness: 0.5 }),
+};
+// ---------- workbench ----------
+const BENCH = -70;
+{ const t = S.woodTex(7, 0); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.2, 1.2); t.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600), phys({ map: t, roughness: 0.75, bumpMap: t, bumpScale: 0.4 })); m.rotation.x = -Math.PI / 2; m.position.y = BENCH; m.receiveShadow = true; scene.add(m); }
+const WL = new THREE.Group(); WL.rotation.x = -Math.PI / 2; scene.add(WL);
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 0.6, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const cylZ = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };
+const cylX = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateZ(-Math.PI / 2); return new THREE.Mesh(g, mat); };
+const boxM = (x0, y0, z0, x1, y1, z1, mat, r = 1.0) => { const g = new K.RBox(x1 - x0, y1 - y0, z1 - z0, 2, r); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m; };
+const dsm = (m) => { if (!m.userData.ds) { m.userData.ds = m.clone(); m.userData.ds.side = THREE.DoubleSide; } return m.userData.ds; };
+// lathe about the x axis (profile [r, x]); half = 'top' (z>0), 'bot' or 'full'
+function latheX(prof, mat, half = 'full', seg = 64) { const p0 = half === 'top' ? -Math.PI / 2 : half === 'bot' ? Math.PI / 2 : 0, pl = half === 'full' ? 2 * Math.PI : Math.PI;
+  const g = new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg, p0, pl); g.rotateZ(-Math.PI / 2); return new THREE.Mesh(g, dsm(mat)); }
+// ---------- fixed: steel plate, washer, bolt ----------
+{ add(boxM(-85, -85, BENCH, 85, 85, BENCH + 22, M.plate, 3), WL); const w = add(cylZ(17, 2, M.satin, 48), WL); w.position.z = BENCH + 23;
+  for (const [x, y] of [[-62, -62], [62, -62], [-62, 62], [62, 62]]) { const b = add(cylZ(7, 6, M.satin, 6), WL); b.position.set(x, y, BENCH + 25); } }
+// ---------- wrench ----------
+const WR = new THREE.Group(); WL.add(WR);
+const HEAD = new THREE.Group(); WR.add(HEAD);
+const ZS = BENCH + 24;   // socket bottom
+{ const s = add(latheX([[0, 0], [12.5, 0], [12.5, 37], [11.8, 37.8], [0, 37.8]], M.chrome, 'full', 48), HEAD); s.rotation.y = -Math.PI / 2; s.position.z = ZS;   // socket (axis z)
+  for (let i = 0; i < 3; i++) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(12.6, 0.35, 6, 48), M.satin), HEAD); r.position.z = ZS + 6 + i * 1.6; }
+  const hd = add(latheX([[0, -9], [21, -9], [22.5, -7], [22.5, 7], [21, 9], [0, 9]], M.chrome, 'full', 64), HEAD); hd.rotation.y = -Math.PI / 2;           // head disc (axis z)
+  const cap = add(cylZ(14, 1.2, M.satin, 48), HEAD); cap.position.z = 9.4;
+  add(boxM(-6, -16, 9, 6, -4, 14, M.satin, 2), HEAD);                                                                                                 // reversing lever
+  add(ext([[14, -8.5], [34, -6.5], [34, 6.5], [14, 8.5]], -6.5, 6.5, M.chrome, 1.2), HEAD);                                                          // neck
+  add(boxM(30, -G.ARM[2], -5, G.ARM[1], G.ARM[2], 5, M.chrome, 1.2), HEAD); }                                                                       // arm (into the tube)
+const ARM = HEAD.children[HEAD.children.length - 1];
+// ---------- tube (turns about P) ----------
+const TP = new THREE.Group(); TP.position.set(P[0], P[1], 0); WR.add(TP);
+const TUBE = new THREE.Group(); TUBE.position.set(-P[0], -P[1], 0); TP.add(TUBE);
+const topMats = new Set(); const topOf = (m) => { const c = m.clone(); c.transparent = true; topMats.add(c); return c; };
+const TOPT = topOf(M.tube), TOPIN = topOf(M.tubeIn), TOPW = topOf(M.white);
+const X0 = G.MOUTH, X1 = 300;
+const tubeProf = [[RI + 0.6, X0], [RO - 0.8, X0], [RO, X0 + 1.2], [RO, X1], [RI, X1], [RI, X0 + 0.8]];
+add(latheX(tubeProf, M.tube, 'bot'), TUBE); const TT = add(latheX(tubeProf, TOPT, 'top'), TUBE);
+const CUT = new THREE.Group(); TUBE.add(CUT);
+for (const s of [1, -1]) add(boxM(X0 + 0.5, s > 0 ? RI : -RO, -0.25, X1, s > 0 ? RO : -RI, 0.25, M.cut, 0.1), CUT);
+// scale ticks on the top of the tube (fade with it)
+const TICKS = new THREE.Group(); TUBE.add(TICKS);
+for (let i = 0; i < 9; i++) { const x = 200 + i * 10; add(boxM(x - 0.5, -3 - (i % 2 ? 0 : 3), RO - 0.6, x + 0.5, 3 + (i % 2 ? 0 : 3), RO + 0.1, TOPW, 0.2), TICKS); }
+// pivot pin (fixed in the tube, through the arm)
+{ const p = add(cylZ(G.PIN_R, 2 * RO + 1, M.pin, 24), TUBE); p.position.set(P[0], P[1], 0); for (const z of [RO + 0.2, -RO - 0.2]) { const c = add(cylZ(4.6, 1.4, M.pin, 24), TUBE); c.position.set(P[0], P[1], z); } }
+// trip block (pose from kin; mirrored y)
+const BLK = new THREE.Group(); TUBE.add(BLK);
+add(boxM(-G.BLK[0] / 2, -G.BLK[1] / 2, -4.5, G.BLK[0] / 2, G.BLK[1] / 2, 4.5, M.block, 0.8), BLK);
+// plunger, spring, follower, screw (slide along x)
+const PLG = new THREE.Group(); TUBE.add(PLG);
+add(latheX([[0, 0], [G.PL[0] - 0.8, 0], [G.PL[0], 0.8], [G.PL[0], G.PL[1] - 0.8], [G.PL[0] - 0.8, G.PL[1]], [0, G.PL[1]]], M.plunger, 'full', 48), PLG);
+const SPR = K.spring(M.spring, { R: G.SP_R, wire: G.SP_WIRE, turns: 15, len: 118 }); const SPG = new THREE.Group(); SPG.rotation.z = -Math.PI / 2; SPG.add(SPR); TUBE.add(SPG); SPR.castShadow = true;
+const FOL = new THREE.Group(); TUBE.add(FOL);
+add(latheX([[0, 0], [9.6, 0], [9.6, 8], [0, 8]], M.satin, 'full', 48), FOL);
+add(latheX([[0, 8], [G.SCREW[0], 8], [G.SCREW[0], 8 + G.SCREW[1]], [0, 8 + G.SCREW[1]]], M.screw, 'full', 32), FOL);
+for (let i = 0; i < 30; i++) { const r = add(new THREE.Mesh(new THREE.TorusGeometry(G.SCREW[0], 0.4, 5, 24), M.screw), FOL); r.rotation.y = Math.PI / 2; r.position.x = 12 + i * 2; }
+{ const pl = add(latheX([[G.SCREW[0] + 0.3, 286], [RI, 286], [RI, 298], [G.SCREW[0] + 0.3, 298]], M.satin, 'full', 48), TUBE); }   // fixed plug (threaded)
+// grip (turns about x) + end cap
+const GRIP = new THREE.Group(); GRIP.position.x = 0; TUBE.add(GRIP);
+{ const [g0, g1, gr] = G.GRIP; add(latheX([[RO - 0.2, g0], [gr - 1.5, g0], [gr, g0 + 3], [gr, g1 - 3], [gr - 1, g1], [RO - 0.2, g1]], M.grip, 'full', 48), GRIP);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 2 * Math.PI; const k = add(boxM(g0 + 10, -1.4, -1.1, g1 - 10, 1.4, 1.1, M.grip, 0.5), GRIP); k.position.set((g0 + g1) / 2, Math.cos(a) * (gr + 0.4), Math.sin(a) * (gr + 0.4)); k.rotation.x = -a; }
+  const mk = add(boxM(g0 + 4, -1.6, -1.6, g0 + 30, 1.6, 1.6, M.gripR, 0.5), GRIP); mk.position.set(g0 + 17, 0, gr + 0.6);
+  add(latheX([[0, g1], [gr - 1, g1], [gr - 1.5, g1 + 10], [gr - 4, G.TUBE_END], [0, G.TUBE_END]], M.satin, 'full', 48), GRIP);
+  const ring = add(latheX([[RO + 0.2, g0 - 9], [gr - 0.5, g0 - 9], [gr - 0.5, g0 - 1], [RO + 0.2, g0 - 1]], M.gripR, 'full', 48), TUBE); }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 0, 0), 230, { key: 2.2, rim: 1.6, fill: 0.55 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[11] !== b[11]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const rad = (d) => d * Math.PI / 180;
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, psi, c, bx, by, bth, pdx, fdx, grip, fade] = k;
+  WR.rotation.z = -Math.PI / 2 - rad(psi); TP.rotation.z = -rad(c);
+  BLK.position.set(bx, -by, 0); BLK.rotation.z = -rad(bth);
+  const pf = G.PFACE0 + pdx; PLG.position.x = pf; const f0 = 264 + fdx; FOL.position.x = f0;
+  const sp0 = pf + G.PL[1]; SPG.position.x = sp0; SPR.setLength(f0 - sp0);
+  GRIP.rotation.x = rad(grip);
+  for (const m of topMats) m.opacity = fade; TT.visible = TICKS.visible = fade > 0.01; CUT.visible = fade < 0.995;
+  K.glow(BLK, (t > T.s1 + 1.2 && t < T.s2) || (t > T.tipA - 0.2 && t < T.relB) ? 0.7 : 0);
+  K.glow(ARM, (t > T.s2 + 0.3 && t < T.s3) ? 0.5 : 0);
+  K.shoot(st, CAMK, t);
+}
+// ---------- camera (targets in the wrench frame at psi = 0: wrench (x, y) -> WL (y, -x)) ----------
+WL.updateMatrixWorld(true);
+const ck = (t, x, y, dist, el, az) => { const w = WL.localToWorld(V(y, -x, 0)); return [t, w.x, w.y, w.z, dist, el, az]; };
+const CAMK = [ck(0, 30, 0, 660, 57, 32), ck(T.cutIn - 0.01, 30, 0, 630, 58, 30),
+  ck(T.cutIn, 150, 0, 760, 80, 0), ck(T.s1 + 2.2, 118, 0, 520, 82, 0), ck(T.s2 - 0.01, 112, 0, 470, 82, 0),
+  ck(T.s2, 116, 0, 360, 82, 0), ck(T.s3 - 0.01, 116, 0, 345, 82, 0),
+  ck(T.s3, 116, 0, 340, 82, 0), ck(T.tipA, 114, 0, 320, 83, 0), ck(T.relB, 114, 0, 310, 83, 0),
+  ck(T.s4, 285, 0, 600, 78, 0), ck(T.ans - 0.01, 290, 0, 585, 78, 0),
+  ck(T.ans, 160, 0, 760, 80, 0), ck(T.back - 0.01, 160, 0, 740, 80, 0), ck(T.back, 30, 0, 670, 57, 32), ck(LOOP, 30, 0, 660, 57, 32)];
+// ---------- overlay ----------
+const tp = (x, y, z = 0) => K.screenOf(st, TUBE, x, y, z), hp = (x, y, z = 0) => K.screenOf(st, HEAD, x, y, z), bp = (x, y, z = 0) => K.screenOf(st, BLK, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 36, r1 = 74) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 9; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function seg2(g2, a, p, q, color = '#ffd21f', w = 6, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; if (dash) g2.setLineDash(dash);
+  g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.lineWidth = w + 6; g2.beginPath(); g2.moveTo(...p); g2.lineTo(...q); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = w; g2.stroke(); g2.restore(); }
+// force meter: PULL bar (orange, grows) vs SPRING bar (green, fixed = the setting)
+function meter(g2, a, F, y = 1215) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const x0 = 300, W = 470, h = 40;
+  g2.fillStyle = 'rgba(12,14,20,0.82)'; S.rrect(g2, 80, y - 70, 840, 165, 22); g2.fill();
+  g2.font = '46px Anton'; g2.textAlign = 'right'; g2.textBaseline = 'middle';
+  const row = (yy, label, v, col) => { g2.fillStyle = '#fff'; g2.fillText(label, x0 - 22, yy); g2.fillStyle = 'rgba(255,255,255,0.15)'; S.rrect(g2, x0, yy - h / 2, W, h, 10); g2.fill();
+    g2.fillStyle = col; S.rrect(g2, x0, yy - h / 2, Math.max(8, W * Math.min(1.08, v) / 1.08), h, 10); g2.fill(); };
+  row(y - 20, 'SPRING', 1.0, '#7dff9a'); row(y + 42, 'PULL', F, '#ff7a3d');
+  const xs = x0 + W / 1.08; g2.strokeStyle = '#ffffff'; g2.lineWidth = 4; g2.setLineDash([8, 6]); g2.beginPath(); g2.moveTo(xs, y - 52); g2.lineTo(xs, y + 70); g2.stroke(); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 64) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, psi, c, bx, by, bth, pdx, fdx, grip, fade, F] = k;
+  for (const x of [T.cutIn, T.s2, T.s3, T.s4, T.ans, T.back]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - x) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = hard(t, T.ans, T.back);
+  const blkP = bp(0, 0, 4.5), armP = hp(80, 0, 5), pivP = tp(P[0], P[1], RO), sprP = tp(200, 0, 9), tailP = hp(G.ARM[1] - 2, -G.ARM[2], 0), plP = tp(G.PFACE0 + pdx + 15, 0, 9.8);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DOES IT KNOW', 'WHEN TO CLICK?', 98);
+    const gp = tp(235, 0, 14); const hd = hp(0, 0, 10); K.TXT.circle(g2, t > 0.75 ? 1 : 0, pivP[0], pivP[1], 95, [-150, 260]);
+    if (t < H.snap + 0.05) arrowC(g2, 1, gp[0] + 160, gp[1] - 20, gp[0] + 20, gp[1] - 10, 30, '#ff7a3d');
+    const ca = Math.max(0, 1 - Math.abs(t - (H.snap + 0.25)) / 0.45); burst(g2, ca, pivP[0], pivP[1], 70, 120); if (t > H.snap && t < H.snap + 0.9) big(g2, 'CLICK!', '#ffd21f', 1395, 90); }
+  if (s1) { if (t < T.s1 + 1.0) big(g2, 'CUT VIEW', '#ffffff', 1395, 60);
+    S.tag(g2, t > T.vo1 + 0.2 && t < T.vo1 + 3.6 ? 1 : 0, 'SPRING', ...sprP, 130, -120, 52, '#7dff9a');
+    S.tag(g2, t > T.vo1 + 1.4 ? 1 : 0, 'BLOCK', ...blkP, 150, -40, 54, '#ffd21f');
+    S.tag(g2, t > T.vo1 + 2.5 ? 1 : 0, "HEAD'S ARM", ...armP, -150, -60, 50, '#ffffff');
+    S.tag(g2, t > T.vo1 + 3.2 ? 1 : 0, 'PIVOT', ...pivP, 150, -60, 50, '#ffffff');
+    if (t > T.vo1 + 0.6) { const a = plP; arrowC(g2, 1, a[0] + 70, a[1] + 110, a[0] + 70, a[1] + 10, 20, '#7dff9a'); }
+    if (t > T.vo1 + 3.6) { seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]); big(g2, 'IT HOLDS THE ARM STRAIGHT', '#ffffff', 1395, 60); } }
+  if (s2) { meter(g2, t > T.s2 + 0.3 ? 1 : 0, F); seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]);
+    const a = tailP; arrowC(g2, t > T.fA ? 1 : 0, a[0] - 30 - 110 * F, a[1], a[0] + 18, a[1], 18 + 10 * F, '#ff7a3d');
+    S.tag(g2, t > T.fA ? 1 : 0, 'THE ARM PUSHES THE BLOCK', ...a, -60, -230, 46, '#ff7a3d');
+    if (t > T.vo2 + 3.6) big(g2, 'SPRING WINS: ONE SOLID BAR', '#7dff9a', 1395, 60); }
+  if (s3) { meter(g2, 1, F); seg2(g2, 1, tp(30, 0, 12), tp(170, 0, 12), '#ffffff', 4, [14, 10]);
+    if (t < T.tipA) big(g2, 'PULL BEATS THE SPRING', '#ff7a3d', 1395, 62);
+    if (t > T.tipA - 0.1 && t < T.relA) { S.tag(g2, 1, 'BLOCK TIPS', ...blkP, 150, 80, 52, '#ffd21f'); S.tag(g2, 1, 'ARM SWINGS', ...armP, -170, -40, 50, '#ffffff');
+      if (t < T.hit) big(g2, 'SLOW MOTION', '#ffffff', 1395, 60); }
+    const wallP = tp(G.ARM[1] - 2, RI, 0); const ca = Math.max(0, 1 - Math.abs(t - (T.click + 0.15)) / 0.5) * (t > T.hit ? 1 : 0); burst(g2, ca, wallP[0], wallP[1]);
+    if (t > T.hit) { big(g2, 'IT HITS THE TUBE: CLICK!', '#ffd21f', 1395, 64); } }
+  if (s4) { const g0 = tp(G.GRIP[0] + 40, 0, G.GRIP[2]); S.tag(g2, 1, 'TWIST THE HANDLE', ...g0, -150, -70, 50, '#ffffff');
+    if (t > T.twA) { arrowC(g2, 1, g0[0] + 90, g0[1] - 50, g0[0] + 90, g0[1] + 60, 18, '#ffffff'); const fp = tp(264 + fdx + 4, 0, 9.6); arrowC(g2, 1, fp[0] + 80, fp[1] + 40, fp[0] + 80, fp[1] - 60, 20, '#7dff9a');
+      S.tag(g2, 1, 'SPRING SQUEEZED HARDER', ...tp(220, 0, 9), 120, 60, 46, '#7dff9a'); }
+    if (t > T.vo4 + 1.6) big(g2, 'HARDER SPRING = LATER CLICK', '#7dff9a', 1395, 60); }
+  K.TXT.step(g2, s1, 1, 'A SPRING HOLDS A BLOCK', 64);
+  K.TXT.step(g2, s2, 2, 'PULL: THE ARM PUSHES', 64);
+  K.TXT.step(g2, s3, 3, 'AT THE SETTING: IT TIPS', 62);
+  K.TXT.step(g2, s4, 4, 'THE HANDLE SETS THE SPRING', 56);
+  if (an) { const yy = 560; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'THE SPRING SETS THE CLICK', S.CX, yy - 10, 60, '#ffffff'); S.outlined(g2, 'PULL BEATS IT: CLICK!', S.CX, yy + 85, 64, '#ffd21f'); g2.restore(); }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
