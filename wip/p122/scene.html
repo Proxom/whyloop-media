@@ -1,0 +1,166 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p122 railroad knuckle coupler "HOW DOES IT / LOCK ITSELF?" (group V, track A). Built from kit/kit.js. Units mm.
+// ROOT local frame: x = coupler A pulls toward -x, y = sideways, z = up (world = (x, z, -y)). kin.json rows: [t, u, thA, lockZ, lever, fade, shot, pull]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK, Z = G.Z, P = G.P, XC = G.XC;
+const st = K.makeKit({ fov: 30, bg: 0x1a1d22, envIntensity: 1.1, near: 5, far: 20000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const KM = K.materials();
+const M = {
+  iron: phys({ color: 0x4a4f57, metalness: 0.75, roughness: 0.55, envMapIntensity: 1.1, bumpMap: K.grainTex(21, 30), bumpScale: 0.12 }),
+  ironB: phys({ color: 0x2f4766, metalness: 0.55, roughness: 0.5, envMapIntensity: 1.1, bumpMap: K.grainTex(22, 30), bumpScale: 0.12 }),
+  knA: phys({ color: 0xc9ced4, metalness: 1, roughness: 0.38, envMapIntensity: 1.25, bumpMap: K.grainTex(8, 16), bumpScale: 0.04 }),
+  knB: phys({ color: 0x7f93ad, metalness: 0.85, roughness: 0.42, envMapIntensity: 1.2, bumpMap: K.grainTex(9, 16), bumpScale: 0.04 }),
+  lock: phys({ color: 0xf2b21c, metalness: 0.25, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: 0x2a1a00, emissiveIntensity: 0.6 }),
+  lever: phys({ color: 0xd8d2c4, metalness: 0.9, roughness: 0.35 }),
+  pin: KM.brass, cut: phys({ color: 0xd2261d, metalness: 0, roughness: 0.55 }),
+  car: phys({ color: 0x7a3322, metalness: 0.1, roughness: 0.55, clearcoat: 0.2, bumpMap: K.grainTex(4, 18), bumpScale: 0.3 }),
+  carB: phys({ color: 0x24446e, metalness: 0.1, roughness: 0.55, clearcoat: 0.2, bumpMap: K.grainTex(5, 18), bumpScale: 0.3 }),
+  rail: phys({ color: 0x8b8f96, metalness: 1, roughness: 0.4 }), tie: phys({ color: 0x3b2e24, metalness: 0, roughness: 0.9, bumpMap: K.grainTex(6, 40), bumpScale: 0.6 }),
+  chain: phys({ color: 0x8a8d92, metalness: 1, roughness: 0.45 }),
+};
+K.backdrop(scene, { floorY: -905, R: 900, zFront: 3000, zBack: -3000, width: 14000, catcher: 6000, floor: '#35322e', wall: '#2c3038' });
+const ROOT = new THREE.Group(); ROOT.rotation.x = -Math.PI / 2; scene.add(ROOT);
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 1.5, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const cylZ = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };
+const boxM = (x0, y0, z0, x1, y1, z1, mat, r = 2) => { const g = new K.RBox(x1 - x0, y1 - y0, z1 - z0, 2, r); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m; };
+const lockHole = G.LOCK.map(p => p).reverse();
+// ---------- one coupler (A or B): head, shank, car end, knuckle on its pin, lock ----------
+function coupler(iron, kn, car, top) {
+  const g = new THREE.Group(); ROOT.add(g);
+  add(ext(G.WALLS, -Z.wall, Z.wall, iron, 2, G.WALL_HOLES), g);
+  add(ext(G.HEAD_OUT, -Z.head, -Z.wall, iron, 2), g);
+  const topMat = top ? iron.clone() : iron; if (top) { topMat.transparent = true; }
+  const tp = add(ext(G.HEAD_OUT, Z.wall, Z.head, topMat, 2, [lockHole]), g);
+  const cap = add(ext(G.WALLS, Z.wall - 0.8, Z.wall - 0.2, M.cut, 0, G.WALL_HOLES), g); cap.visible = false;
+  add(ext(G.SHANK, -48, 48, iron, 6), g);
+  add(boxM(-470, -420, -180, -430, 420, 180, iron, 8), g);                            // striker / end sill casting
+  add(boxM(-1400, -1500, -320, -470, 1500, 1900, car, 30), g);                         // car end
+  for (const yy of [-1100, -500, 500, 1100]) add(boxM(-520, yy - 40, -300, -470, yy + 40, 1880, car, 10), g);   // end posts
+  const KP = new THREE.Group(); KP.position.set(P[0], P[1], 0); g.add(KP);
+  const KG = new THREE.Group(); KG.position.set(-P[0], -P[1], 0); KP.add(KG);
+  const kmain = add(ext(G.K_MAIN, -Z.kn, Z.kn, kn, 3), KG);
+  const ktail = add(ext(G.K_TAIL, -Z.kn, Z.tailTop, kn, 2), KG);
+  const pin = add(cylZ(11, 2 * Z.head + 14, M.pin, 28), g); pin.position.set(P[0], P[1], 0);
+  const pinHead = add(cylZ(17, 6, M.pin, 28), g); pinHead.position.set(P[0], P[1], Z.head + 5);
+  const LK = new THREE.Group(); g.add(LK);
+  add(ext(G.LOCK, 0, Z.lockH, M.lock, 2.5), LK);
+  return { g, KP, KG, kmain, ktail, LK, tp, topMat, cap };
+}
+const A = coupler(M.iron, M.knA, M.car, true);
+const B = coupler(M.ironB, M.knB, M.carB, false);
+B.LK.position.z = G.LOCKZ.down;
+// rails + ties (context)
+for (const yy of [-717, 717]) { add(boxM(-4000, yy - 36, -905, 4500, yy + 36, -760, M.rail, 6), ROOT); }
+for (let x = -3900; x < 4500; x += 560) add(boxM(x - 120, -1300, -930, x + 120, 1300, -900, M.tie, 8), ROOT);
+// cut lever on A: rod along +y above the lock, crank arm, chain to the lock top, handle at the car side
+const LC = G.lockC, RODZ = 116, ARM = 60, RODX = LC[0] - 62;
+const LEV = new THREE.Group(); LEV.position.set(RODX, 0, RODZ); A.g.add(LEV);
+{ const r = add(new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 840, 20), M.lever), LEV); r.position.y = 335;        // rod along y
+  const arm = add(boxM(-6, LC[1] - 9, -8, ARM + 8, LC[1] + 9, 8, M.lever, 3), LEV); arm.userData.isArm = true;
+  const h1 = add(boxM(-8, 740, -260, 8, 756, 6, M.lever, 4), LEV); const h2 = add(boxM(-8, 740, -268, 160, 756, -252, M.lever, 4), LEV); }
+for (const yy of [70, 140]) { const br = add(boxM(RODX - 14, yy - 10, Z.head, RODX + 14, yy + 10, RODZ + 12, M.iron, 3), A.g); }
+const LINKS = []; for (let i = 0; i < 6; i++) { const l = add(new THREE.Mesh(new THREE.TorusGeometry(7, 2.4, 8, 18), M.chain), A.g); l.scale.set(1, 1.6, 1); LINKS.push(l); }
+const CHAIN_L = 68;
+const PHI0 = -30 * Math.PI / 180, PHI1 = 50 * Math.PI / 180;
+function armTip(lv) { const ph = PHI0 + (PHI1 - PHI0) * lv; return new THREE.Vector3(RODX + ARM * Math.cos(ph), LC[1], RODZ + ARM * Math.sin(ph)); }
+function setChain(lv, zb) {
+  const a = armTip(lv), b = new THREE.Vector3(LC[0], LC[1], zb + Z.lockH + 4); const d = a.distanceTo(b); const sag = Math.sqrt(Math.max(0, CHAIN_L * CHAIN_L - d * d)) * 0.45;
+  for (let i = 0; i < LINKS.length; i++) { const u = (i + 0.5) / LINKS.length; const p = a.clone().lerp(b, u); p.x += sag * 4 * u * (1 - u); LINKS[i].position.copy(p);
+    const q = a.clone().lerp(b, u + 0.02); q.x += sag * 4 * (u + 0.02) * (1 - u - 0.02); const dir = q.sub(p).normalize(); LINKS[i].quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); LINKS[i].rotateY(i % 2 ? Math.PI / 2 : 0); }
+}
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, new THREE.Vector3(40, 0, 60), 320, { key: 2.3, rim: 1.6, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.5));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[6] !== b[6]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const rad = (x) => x * Math.PI / 180;
+let KK = null;
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+function setScene(t) {
+  const k = KK = kin(t); const [_, u, th, zb, lv, fade, shot, pull] = k;
+  A.KP.rotation.z = rad(th); A.LK.position.z = zb; B.g.position.set(2 * XC + u, 0, 0); B.g.rotation.z = Math.PI;
+  const ph = PHI0 + (PHI1 - PHI0) * lv; LEV.rotation.set(0, -ph, 0); setChain(lv, zb);
+  A.topMat.opacity = fade; A.tp.visible = fade > 0.01; A.cap.visible = fade < 0.99;
+  K.glow(A.kmain, (shot === 1 && t > T.apB - 0.2) || (shot === 3 && t > T.trA - 0.2) ? 0.55 : 0);
+  K.glow(A.ktail, (shot === 2 && t < T.finA + 0.4) || (shot === 3 && t > T.trA - 0.2) ? 0.55 : 0);
+  // a short shake when the lock lands or the tail hits it
+  let sh = 0; for (const d of T.dropTimes) sh = Math.max(sh, Math.max(0, 1 - Math.abs(t - d) / 0.25) * (t > d ? 1 : 0));
+  sh = Math.max(sh, Math.max(0, 1 - (t - T.hitP) / 0.3) * (t >= T.hitP ? 1 : 0));
+  K.shoot(st, CAMK, t);
+  if (sh > 0) { st.camera.position.x += Math.sin(t * 90) * 2.2 * sh; st.camera.position.y += Math.cos(t * 77) * 2.2 * sh; }
+}
+// ---------- camera: [t, tx, ty, tz, dist, el, az] in WORLD (local (x,y,z) -> world (x, z, -y)) ----------
+const w = (x, y, z, dist, el, az) => [x, z, -y, dist, el, az];
+const ck = (t, ...a) => [t, ...w(...a)];
+const CAMK = [ck(0, 50, -30, 0, 1250, 24, 24), ck(T.cutIn - 0.01, 50, -30, 0, 1180, 26, 22),
+  ck(T.cutIn, 40, -40, 0, 900, 62, 0), ck(T.apB, 40, -40, 0, 860, 62, 0), ck(T.s2 - 0.01, 30, -45, 0, 820, 62, 0),
+  ck(T.s2, -15, -45, 0, 600, 52, 0), ck(T.s3 - 0.01, -15, -45, 0, 580, 52, 0),
+  ck(T.s3, 20, -40, 0, 860, 60, 0), ck(T.s4 - 0.01, 20, -40, 0, 840, 60, 0),
+  ck(T.s4, 30, -10, 20, 980, 50, -10), ck(T.ans - 0.01, 40, -20, 0, 1000, 52, -6),
+  ck(T.ans, 40, -30, 0, 1050, 62, 0), ck(T.back, 40, -30, 0, 1050, 62, 0), ck(LOOP, 50, -30, 0, 1250, 24, 24)];
+// ---------- overlay ----------
+const sp = (grp, x, y, z = 0) => K.screenOf(st, grp, x, y, z);
+const aP = (x, y, z = 0) => sp(A.KG, x, y, z), lP = (x, y, z = 0) => sp(A.LK, x, y, z), bP = (x, y, z = 0) => sp(B.g, x, y, z), hP = (x, y, z = 0) => sp(A.g, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, wd, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -wd / 2); g2.lineTo(L - wd * 2, -wd / 2); g2.lineTo(L - wd * 2, -wd * 1.25); g2.lineTo(L, 0); g2.lineTo(L - wd * 2, wd * 1.25); g2.lineTo(L - wd * 2, wd / 2); g2.lineTo(0, wd / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function burst(g2, a, x, y, r0 = 36, r1 = 70) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 8; g2.lineCap = 'round';
+  for (let i = 0; i < 8; i++) { const an = i / 8 * 2 * Math.PI + 0.2; g2.beginPath(); g2.moveTo(x + Math.cos(an) * r0, y + Math.sin(an) * r0); g2.lineTo(x + Math.cos(an) * r1, y + Math.sin(an) * r1); g2.stroke(); } g2.restore(); }
+function turnArrow(g2, a, c, r, a0, a1, color = '#ffd21f') { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round';
+  g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.lineWidth = 16; g2.beginPath(); g2.arc(c[0], c[1], r, a0, a1, a1 < a0); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = 9; g2.stroke();
+  const e = [c[0] + r * Math.cos(a1), c[1] + r * Math.sin(a1)], dir = a1 > a0 ? 1 : -1, tg = a1 + dir * Math.PI / 2; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 4;
+  g2.beginPath(); g2.moveTo(e[0] + Math.cos(tg) * 30, e[1] + Math.sin(tg) * 30); g2.lineTo(e[0] + Math.cos(tg + 2.4) * 22, e[1] + Math.sin(tg + 2.4) * 22); g2.lineTo(e[0] + Math.cos(tg - 2.4) * 22, e[1] + Math.sin(tg - 2.4) * 22); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 66) => S.outlined(g2, text, S.CX, y, size, color);
+const clampX = (p, lo = 90, hi = 900) => [Math.max(lo, Math.min(hi, p[0])), p[1]];
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, u, th, zb, lv, fade, shot, pull] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = t >= T.ans ? 1 : 0;
+  const lockTop = lP(G.lockC[0], G.lockC[1], Z.lockH), lockMid = lP(G.lockC[0], G.lockC[1], Z.lockH * 0.5);
+  const tailP = aP(G.TAIL_END[0] + 18, G.TAIL_END[1] + 2, Z.tailTop), pinP = hP(P[0], P[1], Z.head + 8), finger = aP(70, 10, Z.kn), bFinger = bP(30, -10, Z.kn);
+  const knP = aP(60, -80, Z.kn);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DOES IT', 'LOCK ITSELF?', 118); const c0 = aP(48, -10, Z.kn); K.TXT.circle(g2, t > 0.25 ? 1 : 0, c0[0], c0[1], 120, [-150, 260]);
+    if (t < H.hit) { const b = bP(-120, 40, 0); arrowC(g2, 1, Math.min(900, b[0] + 160), b[1] - 60, Math.min(860, b[0] + 30), b[1] - 60, 26, '#ff7a3d'); }
+    burst(g2, Math.max(0, 1 - Math.abs(t - H.hit) / 0.3), c0[0], c0[1], 130, 175); if (t > H.hit) S.tag(g2, 1, 'LOCKED!', c0[0], c0[1] + 90, -40, 230, 56, '#7dff9a'); }
+  if (s1) { if (fade < 0.9 && t < T.apA + 0.8) big(g2, 'CUT VIEW: TOP COVER OFF', '#ffffff', 1395, 56);
+    S.tag(g2, t > T.apA + 0.8 ? 1 : 0, 'KNUCKLE', ...knP, -150, 160, 52, '#ffffff'); S.tag(g2, 1, 'PIN', ...pinP, -170, -60, 52, '#e7b85a');
+    if (t < T.apB + 0.2) { const b = bP(60, 60, Z.kn); arrowC(g2, 1, Math.min(900, b[0] + 120), b[1] - 140, Math.min(860, b[0] - 20), b[1] - 140, 24, '#ff7a3d'); S.tag(g2, 1, 'OTHER CAR', Math.min(880, b[0] + 40), b[1] - 140, -40, -90, 48, '#ff7a3d'); }
+    if (t > T.apB - 0.1) { const c = pinP; turnArrow(g2, 1, c, 150, -0.2, -1.4); big(g2, 'IT SHOVES THE KNUCKLE SHUT', '#ffd21f', 1395, 58); } }
+  if (s2) { S.tag(g2, 1, 'LOCK', ...lockTop, -190, -90, 56, '#ffd21f'); S.tag(g2, t < T.finA + 1.0 ? 1 : 0, 'TAIL', ...tailP, -170, 170, 52, '#ffffff');
+    const landed = T.dropTimes.find(d => d > T.s2 && d < T.s3) || T.s3; if (t < landed) big(g2, t < T.finA ? 'THE LOCK SITS ON THE TAIL' : 'THE TAIL SWINGS AWAY...', '#ffffff', 1395, 60);
+    else { big(g2, 'GRAVITY DROPS THE LOCK', '#7dff9a', 1395, 62); const p = lockTop; arrowC(g2, t < landed + 0.8 ? 1 : 0, p[0] + 110, p[1] - 170, p[0] + 110, p[1] - 20, 22, '#7dff9a'); }
+    burst(g2, Math.max(0, 1 - Math.abs(t - landed) / 0.3), lockMid[0], lockMid[1], 70, 115); }
+  if (s3) { const b = bP(-200, 60, Z.kn); const pa = pull > 0 ? 1 : 0; arrowC(g2, pa, Math.min(820, b[0] - 40), b[1] - 120, Math.min(900, b[0] + 110), b[1] - 120, 26, '#ff7a3d'); if (pa) S.tag(g2, 1, 'PULL', Math.min(880, b[0] + 60), b[1] - 120, -40, -90, 54, '#ff7a3d');
+    if (t > T.trA - 0.1 && t < T.hitP + 0.2) { turnArrow(g2, 1, pinP, 150, -1.3, -0.25, '#ff7a3d'); big(g2, 'THE KNUCKLE TRIES TO OPEN', '#ffffff', 1395, 58); }
+    if (t >= T.hitP) { burst(g2, Math.max(0, 1 - (t - T.hitP) / 0.4), tailP[0] + 10, tailP[1] - 10, 50, 95); big(g2, 'THE TAIL HITS THE LOCK: STOP', '#ffd21f', 1395, 58); S.tag(g2, 1, 'LOCK', ...lockTop, -40, -190, 56, '#ffd21f'); S.tag(g2, 1, 'TAIL', ...tailP, -170, 170, 52, '#ffffff'); }
+    if (t < T.trA) S.tag(g2, 1, 'GAPS DRAWN BIGGER', ...aP(40, -20, Z.kn), 120, 220, 44, '#ffffff'); }
+  if (s4) { const lev = hP(RODX, 160, RODZ); if (t < T.saA + 0.4) { S.tag(g2, 1, 'LEVER', ...lev, 170, 150, 52, '#ffffff'); S.tag(g2, t > T.liA ? 1 : 0, 'LOCK UP', ...lockTop, -210, 60, 56, '#ffd21f'); if (t < T.liB + 0.2 && t > T.liA - 0.2) arrowC(g2, 1, lockTop[0] + 120, lockTop[1] - 20, lockTop[0] + 120, lockTop[1] - 170, 22, '#ffd21f'); }
+    if (t > T.saA - 0.1) { big(g2, 'THE KNUCKLE SWINGS OPEN', '#7dff9a', 1395, 60); const b = bP(-200, 60, Z.kn); arrowC(g2, 1, Math.min(820, b[0] - 40), b[1] - 120, Math.min(900, b[0] + 110), b[1] - 120, 26, '#ff7a3d'); } }
+  K.TXT.step(g2, s1, 1, 'PUSH: THE KNUCKLE SWINGS SHUT', 54);
+  K.TXT.step(g2, s2, 2, 'THE LOCK DROPS BEHIND IT', 60);
+  K.TXT.step(g2, s3, 3, 'PULL: THE LOCK HOLDS IT', 60);
+  K.TXT.step(g2, s4, 4, 'LIFT THE LOCK: THEY LET GO', 56);
+  if (an && t < LOOP - 1.25) { const yy = 560; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'THE KNUCKLE SWINGS SHUT', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'GRAVITY DROPS THE LOCK', S.CX, yy + 85, 62, '#ffd21f'); g2.restore(); }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "text": "How do train cars lock together, with nobody between them?",
+  "dur": 3.179
+ },
+ {
+  "i": 1,
+  "text": "Push the cars together, and the other coupler shoves this open knuckle shut, around its pin.",
+  "dur": 4.971
+ },
+ {
+  "i": 2,
+  "text": "A heavy lock was resting on the knuckle's tail. The tail swings away, so the lock drops right behind it.",
+  "dur": 5.675
+ },
+ {
+  "i": 3,
+  "text": "Now pull. The knuckle tries to swing open, but its tail hits the lock.",
+  "dur": 3.904
+ },
+ {
+  "i": 4,
+  "text": "To let go, a lever lifts the lock, and the knuckle swings open.",
+  "dur": 3.328
+ },
+ {
+  "i": 5,
+  "text": "The knuckle swings shut, and gravity drops the lock.",
+  "dur": 2.624
+ }
+]

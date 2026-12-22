@@ -1,0 +1,7 @@
+# p122 railroad knuckle coupler "HOW DOES IT / LOCK ITSELF?" - track A (Kokoro af_heart) - group V - slot 24 Dec 2026 17:00 (run ig-kind-gates-1009-22dec)
+topic key: knuckle coupler (synonyms: janney coupler, railroad coupler, train coupler, AAR type E, automatic coupler) - not in learnings/topics-used.md (nearest: p120 trailer coupler = ball clamp, p067 gate latch, p040 coned train wheels).
+Principle (Trains Magazine Couplers; Wikipedia Janney coupler; US 4,363,414; BOMwiki): pushed together, the other coupler swings the open knuckle shut on its pin; the lock, held up on the knuckle tail, drops by gravity behind the tail; under pull the tail hits the lock; the cut lever lifts the lock to uncouple.
+kin.py (shapely, top view, 1/120 s; contact solved by stepping, not scripted): PASS - knuckle vs other coupler >= 0.36, knuckle vs own walls >= 2.98, lock vs tail >= 0.33 while down, knuckle body vs lock >= 6.0; the knuckle moves only when pushed/dragged by the other coupler (or the thrower after the lock is up); loop closes. B touches at u=65.9, tail leaves the lock at -5.44 deg, pull slack 27.6 mm (drawn bigger), tail meets lock at -5.12 deg.
+Rebuild: <venv>/python vo.py <ttsdir> vo; <venv>/python kin.py; <venv>/python audio.py; bash master_p122.sh vo_stem.wav bed_stem.wav mix.wav 4 -5 -15; <venv>/python mkpost.py
+Render: node tools/render/render.js <scene> <frames> 30 1 0 823 0.75 0 0 1 1080 1920 1 (~0.61 s/frame, 8.4 min); encode.sh <frames> mix.wav media/p122/knuckle_coupler_reel.mp4 27.44 30
+Status: final render running (22 Dec ~11:30 UTC).
