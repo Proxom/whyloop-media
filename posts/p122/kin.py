@@ -110,7 +110,7 @@ T['back'] = round(T['vo5'] + D[4 + 1] + 0.3, 2); LOOP = round(T['back'] + 1.3, 2
 # events
 H = dict(u0=260.0, inA=0.0, hit=1.0)                 # hook: B rolls in from u0, closes and locks by 1.0 s
 T.update(apA=T['s1'] + 0.35, apB=T['s1'] + 2.4, pushB=T['s2'] - 0.3)        # approach to contact, then push to just before the drop
-T.update(finA=T['s2'] + 3.9, drop=None, finB=T['s2'] + 5.4)                 # last push in slow motion: the tail slides out, the lock drops
+T.update(finA=T['s2'] + 2.9, drop=None, finB=T['s2'] + 4.6)                 # last push in slow motion: the tail slides out, the lock drops
 T.update(slA=T['s3'] + 0.6, slB=T['s3'] + 1.4, trA=T['s3'] + 1.7, hitP=T['s3'] + 3.1)
 T.update(liA=T['s4'] + 0.5, liB=T['s4'] + 1.3, saA=T['s4'] + 1.6, saB=T['ans'] - 0.6, lwA=T['ans'] - 0.55, lwB=T['ans'] - 0.1)
 T.update(reA=T['back'] - 0.1)
@@ -142,8 +142,9 @@ def state(t):
         th = thO(min(u, 240.0)) if u < 240 else th_free
         th2 = lerp(th_free, -TH_O, ez(cl((u - u_free) / 40.0))) if u > u_free else th   # the knuckle thrower finishes the swing
         return u, min(th, th2) if u > u_free else th, 4, 1.0 if t > T['saA'] else 0.0
-    if t < T['back']:
-        return U_FAR, -TH_O, 5, 0.0
+    if t < T['back']:                                   # payoff: the coupling again, seen from above (knuckle shuts, lock drops)
+        a = cl((t - T['ans'] - 0.15) / 1.4); u = lerp(U_FAR, 0.0, a ** 1.15)
+        return u, thU(u), 5, 0.0
     a = cl((t - T['reA']) / (LOOP - T['reA'])); u = lerp(U_FAR, H['u0'], ez(a)); return u, -TH_O, 6, 0.0
 FPS = 120; N = int(round(LOOP * FPS))
 rows = []; zb = LOCK_REST; vz = 0.0; drop_t = []

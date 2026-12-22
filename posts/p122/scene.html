@@ -28,10 +28,10 @@ const M = {
   pin: KM.brass, cut: phys({ color: 0xd2261d, metalness: 0, roughness: 0.55 }),
   car: phys({ color: 0x7a3322, metalness: 0.1, roughness: 0.55, clearcoat: 0.2, bumpMap: K.grainTex(4, 18), bumpScale: 0.3 }),
   carB: phys({ color: 0x24446e, metalness: 0.1, roughness: 0.55, clearcoat: 0.2, bumpMap: K.grainTex(5, 18), bumpScale: 0.3 }),
-  rail: phys({ color: 0x8b8f96, metalness: 1, roughness: 0.4 }), tie: phys({ color: 0x3b2e24, metalness: 0, roughness: 0.9, bumpMap: K.grainTex(6, 40), bumpScale: 0.6 }),
+  rail: phys({ color: 0x8b8f96, metalness: 1, roughness: 0.4 }), tie: phys({ color: 0x24201d, metalness: 0, roughness: 0.95, bumpMap: K.grainTex(6, 40), bumpScale: 0.6 }),
   chain: phys({ color: 0x8a8d92, metalness: 1, roughness: 0.45 }),
 };
-K.backdrop(scene, { floorY: -905, R: 900, zFront: 3000, zBack: -3000, width: 14000, catcher: 6000, floor: '#35322e', wall: '#2c3038' });
+K.backdrop(scene, { floorY: -905, R: 900, zFront: 3000, zBack: -3000, width: 14000, catcher: 6000, floor: '#232427', wall: '#2c3038' });
 const ROOT = new THREE.Group(); ROOT.rotation.x = -Math.PI / 2; scene.add(ROOT);
 const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
 const ext = (pts, z0, z1, mat, bev = 1.5, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
@@ -48,8 +48,13 @@ function coupler(iron, kn, car, top) {
   const cap = add(ext(G.WALLS, Z.wall - 0.8, Z.wall - 0.2, M.cut, 0, G.WALL_HOLES), g); cap.visible = false;
   add(ext(G.SHANK, -48, 48, iron, 6), g);
   add(boxM(-470, -420, -180, -430, 420, 180, iron, 8), g);                            // striker / end sill casting
-  add(boxM(-1400, -1500, -320, -470, 1500, 1900, car, 30), g);                         // car end
-  for (const yy of [-1100, -500, 500, 1100]) add(boxM(-520, yy - 40, -300, -470, yy + 40, 1880, car, 10), g);   // end posts
+  add(boxM(-4200, -1500, 60, -470, 1500, 1900, car, 30), g);                          // car body end
+  for (const yy of [-1100, -500, 500, 1100]) add(boxM(-520, yy - 40, 80, -470, yy + 40, 1880, car, 10), g);   // end posts
+  add(boxM(-4200, -420, -180, -470, 420, 60, iron, 10), g);                             // underframe / center sill
+  for (const yy of [-717, 717]) for (const xx of [-1350, -3100]) { const wh = add(new THREE.Mesh(new THREE.CylinderGeometry(420, 420, 120, 48), M.rail), g); wh.position.set(xx, yy, -460);
+    const fl = add(new THREE.Mesh(new THREE.CylinderGeometry(455, 455, 22, 48), M.rail), g); fl.position.set(xx, yy + (yy > 0 ? -66 : 66), -460); }
+  for (const xx of [-1350, -3100]) { const ax = add(new THREE.Mesh(new THREE.CylinderGeometry(70, 70, 1700, 24), M.iron === iron ? iron : iron), g); ax.position.set(xx, 0, -460);
+    add(boxM(xx - 520, -800, -420, xx + 520, -640, -120, iron, 12), g); add(boxM(xx - 520, 640, -420, xx + 520, 800, -120, iron, 12), g); }   // axles + side frames
   const KP = new THREE.Group(); KP.position.set(P[0], P[1], 0); g.add(KP);
   const KG = new THREE.Group(); KG.position.set(-P[0], -P[1], 0); KP.add(KG);
   const kmain = add(ext(G.K_MAIN, -Z.kn, Z.kn, kn, 3), KG);
@@ -97,8 +102,7 @@ function setScene(t) {
   A.KP.rotation.z = rad(th); A.LK.position.z = zb; B.g.position.set(2 * XC + u, 0, 0); B.g.rotation.z = Math.PI;
   const ph = PHI0 + (PHI1 - PHI0) * lv; LEV.rotation.set(0, -ph, 0); setChain(lv, zb);
   A.topMat.opacity = fade; A.tp.visible = fade > 0.01; A.cap.visible = fade < 0.99;
-  K.glow(A.kmain, (shot === 1 && t > T.apB - 0.2) || (shot === 3 && t > T.trA - 0.2) ? 0.55 : 0);
-  K.glow(A.ktail, (shot === 2 && t < T.finA + 0.4) || (shot === 3 && t > T.trA - 0.2) ? 0.55 : 0);
+  const kg = (shot === 1 && t > T.apB - 0.2) || shot === 2 || (shot === 3 && t > T.trA - 0.2) ? 0.55 : 0; K.glow(A.kmain, kg); K.glow(A.ktail, kg);
   // a short shake when the lock lands or the tail hits it
   let sh = 0; for (const d of T.dropTimes) sh = Math.max(sh, Math.max(0, 1 - Math.abs(t - d) / 0.25) * (t > d ? 1 : 0));
   sh = Math.max(sh, Math.max(0, 1 - (t - T.hitP) / 0.3) * (t >= T.hitP ? 1 : 0));
@@ -108,12 +112,12 @@ function setScene(t) {
 // ---------- camera: [t, tx, ty, tz, dist, el, az] in WORLD (local (x,y,z) -> world (x, z, -y)) ----------
 const w = (x, y, z, dist, el, az) => [x, z, -y, dist, el, az];
 const ck = (t, ...a) => [t, ...w(...a)];
-const CAMK = [ck(0, 50, -30, 0, 1250, 24, 24), ck(T.cutIn - 0.01, 50, -30, 0, 1180, 26, 22),
+const CAMK = [ck(0, -300, -30, -250, 3300, 14, 32), ck(0.95, 50, -30, 0, 1250, 24, 24), ck(T.cutIn - 0.01, 50, -30, 0, 1180, 26, 22),
   ck(T.cutIn, 40, -40, 0, 900, 62, 0), ck(T.apB, 40, -40, 0, 860, 62, 0), ck(T.s2 - 0.01, 30, -45, 0, 820, 62, 0),
-  ck(T.s2, -15, -45, 0, 600, 52, 0), ck(T.s3 - 0.01, -15, -45, 0, 580, 52, 0),
+  ck(T.s2, 0, -45, 0, 720, 44, 0), ck(T.s3 - 0.01, -5, -45, 0, 680, 44, 0),
   ck(T.s3, 20, -40, 0, 860, 60, 0), ck(T.s4 - 0.01, 20, -40, 0, 840, 60, 0),
   ck(T.s4, 30, -10, 20, 980, 50, -10), ck(T.ans - 0.01, 40, -20, 0, 1000, 52, -6),
-  ck(T.ans, 40, -30, 0, 1050, 62, 0), ck(T.back, 40, -30, 0, 1050, 62, 0), ck(LOOP, 50, -30, 0, 1250, 24, 24)];
+  ck(T.ans, 40, -40, 0, 1000, 60, 0), ck(T.back - 0.01, 40, -40, 0, 1000, 60, 0), ck(T.back, -300, -30, -250, 3500, 14, 32), ck(LOOP, -300, -30, -250, 3300, 14, 32)];
 // ---------- overlay ----------
 const sp = (grp, x, y, z = 0) => K.screenOf(st, grp, x, y, z);
 const aP = (x, y, z = 0) => sp(A.KG, x, y, z), lP = (x, y, z = 0) => sp(A.LK, x, y, z), bP = (x, y, z = 0) => sp(B.g, x, y, z), hP = (x, y, z = 0) => sp(A.g, x, y, z);
@@ -129,32 +133,34 @@ const big = (g2, text, color, y = 1395, size = 66) => S.outlined(g2, text, S.CX,
 const clampX = (p, lo = 90, hi = 900) => [Math.max(lo, Math.min(hi, p[0])), p[1]];
 function overlay(t) {
   const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, u, th, zb, lv, fade, shot, pull] = k;
-  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); K.TXT.flash(g2, 0.3 * Math.max(0, 1 - (LOOP - t) / 0.09));
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.4 * Math.max(0, 1 - Math.abs(t - c) / 0.09)); 
   const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = t >= T.ans ? 1 : 0;
   const lockTop = lP(G.lockC[0], G.lockC[1], Z.lockH), lockMid = lP(G.lockC[0], G.lockC[1], Z.lockH * 0.5);
-  const tailP = aP(G.TAIL_END[0] + 18, G.TAIL_END[1] + 2, Z.tailTop), pinP = hP(P[0], P[1], Z.head + 8), finger = aP(70, 10, Z.kn), bFinger = bP(30, -10, Z.kn);
+  const tailP = aP((P[0] + G.TAIL_END[0]) / 2 - 4, (P[1] + G.TAIL_END[1]) / 2, Z.tailTop), pinP = hP(P[0], P[1], Z.head + 8), finger = aP(70, 10, Z.kn), bFinger = bP(30, -10, Z.kn);
   const knP = aP(60, -80, Z.kn);
-  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DOES IT', 'LOCK ITSELF?', 118); const c0 = aP(48, -10, Z.kn); K.TXT.circle(g2, t > 0.25 ? 1 : 0, c0[0], c0[1], 120, [-150, 260]);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, 'HOW DO TRAINS', 'LOCK TOGETHER?', 108); const c0 = aP(48, -10, Z.kn); K.TXT.circle(g2, t > 0.95 ? 1 : 0, c0[0], c0[1], 120, [-150, 260]);
     if (t < H.hit) { const b = bP(-120, 40, 0); arrowC(g2, 1, Math.min(900, b[0] + 160), b[1] - 60, Math.min(860, b[0] + 30), b[1] - 60, 26, '#ff7a3d'); }
-    burst(g2, Math.max(0, 1 - Math.abs(t - H.hit) / 0.3), c0[0], c0[1], 130, 175); if (t > H.hit) S.tag(g2, 1, 'LOCKED!', c0[0], c0[1] + 90, -40, 230, 56, '#7dff9a'); }
-  if (s1) { if (fade < 0.9 && t < T.apA + 0.8) big(g2, 'CUT VIEW: TOP COVER OFF', '#ffffff', 1395, 56);
-    S.tag(g2, t > T.apA + 0.8 ? 1 : 0, 'KNUCKLE', ...knP, -150, 160, 52, '#ffffff'); S.tag(g2, 1, 'PIN', ...pinP, -170, -60, 52, '#e7b85a');
+    burst(g2, Math.max(0, 1 - Math.abs(t - H.hit) / 0.3), c0[0], c0[1], 130, 175); if (t > H.hit) S.tag(g2, 1, 'COUPLED!', c0[0], c0[1] + 90, -40, 230, 56, '#7dff9a'); }
+  if (s1) { if (fade < 0.9 && t < T.apA + 0.8) big(g2, 'CUT VIEW', '#ffffff', 1395, 60);
+    S.tag(g2, t > T.apA + 0.8 && t < T.apB - 0.1 ? 1 : 0, 'KNUCKLE', ...knP, -150, 160, 52, '#ffffff');
+    S.tag(g2, t > T.apA + 0.8 ? 1 : 0, 'LOCK', ...lockTop, -170, -80, 52, '#ffd21f'); S.tag(g2, 1, 'PIN', ...pinP, -170, -60, 52, '#e7b85a');
     if (t < T.apB + 0.2) { const b = bP(60, 60, Z.kn); arrowC(g2, 1, Math.min(900, b[0] + 120), b[1] - 140, Math.min(860, b[0] - 20), b[1] - 140, 24, '#ff7a3d'); S.tag(g2, 1, 'OTHER CAR', Math.min(880, b[0] + 40), b[1] - 140, -40, -90, 48, '#ff7a3d'); }
     if (t > T.apB - 0.1) { const c = pinP; turnArrow(g2, 1, c, 150, -0.2, -1.4); big(g2, 'IT SHOVES THE KNUCKLE SHUT', '#ffd21f', 1395, 58); } }
-  if (s2) { S.tag(g2, 1, 'LOCK', ...lockTop, -190, -90, 56, '#ffd21f'); S.tag(g2, t < T.finA + 1.0 ? 1 : 0, 'TAIL', ...tailP, -170, 170, 52, '#ffffff');
+  if (s2) { S.tag(g2, 1, 'LOCK', ...lockTop, -190, -90, 56, '#ffd21f'); S.tag(g2, t < T.finA + 1.0 ? 1 : 0, "KNUCKLE'S TAIL", ...tailP, -120, 190, 52, '#ffffff');
     const landed = T.dropTimes.find(d => d > T.s2 && d < T.s3) || T.s3; if (t < landed) big(g2, t < T.finA ? 'THE LOCK SITS ON THE TAIL' : 'THE TAIL SWINGS AWAY...', '#ffffff', 1395, 60);
     else { big(g2, 'GRAVITY DROPS THE LOCK', '#7dff9a', 1395, 62); const p = lockTop; arrowC(g2, t < landed + 0.8 ? 1 : 0, p[0] + 110, p[1] - 170, p[0] + 110, p[1] - 20, 22, '#7dff9a'); }
     burst(g2, Math.max(0, 1 - Math.abs(t - landed) / 0.3), lockMid[0], lockMid[1], 70, 115); }
   if (s3) { const b = bP(-200, 60, Z.kn); const pa = pull > 0 ? 1 : 0; arrowC(g2, pa, Math.min(820, b[0] - 40), b[1] - 120, Math.min(900, b[0] + 110), b[1] - 120, 26, '#ff7a3d'); if (pa) S.tag(g2, 1, 'PULL', Math.min(880, b[0] + 60), b[1] - 120, -40, -90, 54, '#ff7a3d');
-    if (t > T.trA - 0.1 && t < T.hitP + 0.2) { turnArrow(g2, 1, pinP, 150, -1.3, -0.25, '#ff7a3d'); big(g2, 'THE KNUCKLE TRIES TO OPEN', '#ffffff', 1395, 58); }
+    if (t > T.trA - 0.1 && t < T.hitP) { turnArrow(g2, 1, pinP, 150, -1.3, -0.25, '#ff7a3d'); big(g2, 'THE KNUCKLE TRIES TO OPEN', '#ffffff', 1395, 58); }
     if (t >= T.hitP) { burst(g2, Math.max(0, 1 - (t - T.hitP) / 0.4), tailP[0] + 10, tailP[1] - 10, 50, 95); big(g2, 'THE TAIL HITS THE LOCK: STOP', '#ffd21f', 1395, 58); S.tag(g2, 1, 'LOCK', ...lockTop, -40, -190, 56, '#ffd21f'); S.tag(g2, 1, 'TAIL', ...tailP, -170, 170, 52, '#ffffff'); }
-    if (t < T.trA) S.tag(g2, 1, 'GAPS DRAWN BIGGER', ...aP(40, -20, Z.kn), 120, 220, 44, '#ffffff'); }
-  if (s4) { const lev = hP(RODX, 160, RODZ); if (t < T.saA + 0.4) { S.tag(g2, 1, 'LEVER', ...lev, 170, 150, 52, '#ffffff'); S.tag(g2, t > T.liA ? 1 : 0, 'LOCK UP', ...lockTop, -210, 60, 56, '#ffd21f'); if (t < T.liB + 0.2 && t > T.liA - 0.2) arrowC(g2, 1, lockTop[0] + 120, lockTop[1] - 20, lockTop[0] + 120, lockTop[1] - 170, 22, '#ffd21f'); }
+  }
+  if (s4) { const lev = hP(RODX, 20, RODZ); if (t < T.saA + 0.4) { S.tag(g2, 1, 'LEVER', ...lev, -60, 330, 52, '#ffffff'); S.tag(g2, t > T.liA ? 1 : 0, 'LOCK UP', ...lockTop, -210, 60, 56, '#ffd21f'); if (t < T.liB + 0.2 && t > T.liA - 0.2) arrowC(g2, 1, lockTop[0] + 120, lockTop[1] - 20, lockTop[0] + 120, lockTop[1] - 170, 22, '#ffd21f'); }
     if (t > T.saA - 0.1) { big(g2, 'THE KNUCKLE SWINGS OPEN', '#7dff9a', 1395, 60); const b = bP(-200, 60, Z.kn); arrowC(g2, 1, Math.min(820, b[0] - 40), b[1] - 120, Math.min(900, b[0] + 110), b[1] - 120, 26, '#ff7a3d'); } }
   K.TXT.step(g2, s1, 1, 'PUSH: THE KNUCKLE SWINGS SHUT', 54);
-  K.TXT.step(g2, s2, 2, 'THE LOCK DROPS BEHIND IT', 60);
+  K.TXT.step(g2, s2, 2, 'THE TAIL LETS THE LOCK DROP', 58);
   K.TXT.step(g2, s3, 3, 'PULL: THE LOCK HOLDS IT', 60);
   K.TXT.step(g2, s4, 4, 'LIFT THE LOCK: THEY LET GO', 56);
+  if (an && t < T.back) { const landed = T.dropTimes.find(d => d > T.ans) || 99; burst(g2, Math.max(0, 1 - Math.abs(t - landed) / 0.3), lockMid[0], lockMid[1], 70, 115); S.tag(g2, 1, 'LOCK', ...lockTop, -170, -80, 52, '#ffd21f'); }
   if (an && t < LOOP - 1.25) { const yy = 560; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
     S.outlined(g2, 'THE KNUCKLE SWINGS SHUT', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'GRAVITY DROPS THE LOCK', S.CX, yy + 85, 62, '#ffd21f'); g2.restore(); }
   K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);

@@ -1,0 +1,8 @@
+lock delta 35.00 deg, gap closed 5.61, overlap open 280 mm2
+B touches at u=65.9; tail leaves the lock at theta=-5.44 (u=28.25); closed at u=0 theta=-0.740
+pull: slack u=27.60, tail meets the lock at theta=-5.12, u=32.40
+separation: knuckle dragged open to -40.72 deg (B free at u~98.4)
+lock lands at [0.983, 12.367, 22.975, 24.592]
+KIN PASS {'kB': 0.3619759678120827, 'kWall': 2.98022910211709, 'BwallA': 1.9999999999999998, 'lockTail': 0.3280192994295841, 'kLock': 6.018006119758208}
+LOOP 27.44 T {'vo0': 0.25, 'cutIn': 3.6, 's1': 3.6, 'vo1': 3.8, 's2': 9.02, 'vo2': 9.12, 's3': 15.09, 'vo3': 15.19, 's4': 19.39, 'vo4': 19.49, 'ans': 23.07, 'vo5': 23.22, 'back': 26.14, 'LOOP': 27.44, 'apA': 3.95, 'apB': 6.0, 'pushB': 8.72, 'finA': 11.92, 'drop': None, 'finB': 13.62, 'slA': 15.69, 'slB': 16.49, 'trA': 16.79, 'hitP': 18.19, 'liA': 19.89, 'liB': 20.69, 'saA': 20.99, 'saB': 22.47, 'lwA': 22.52, 'lwB': 22.97, 'reA': 26.04}
+done
