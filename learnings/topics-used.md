@@ -103,6 +103,7 @@ Update this file every time a video is scheduled.
 | 2026-12-22 17:00 | p120 | Why doesn't a trailer pop off the ball | trailer coupler | hitch coupler, ball coupler, tow ball coupling, trailer hitch latch, ball clamp (clamp slides under the ball's widest part; scheduled 20 Dec 10:09 run, Metricool 476848610) |
 | 2026-12-23 17:00 | p121 | How does a torque wrench know when to click | torque wrench | click torque wrench, micrometer torque wrench, trip block / pawl, break-over wrench (spring-loaded plunger holds a block against the head's pivot arm; scheduled 21 Dec 10:12 run, Metricool 478287998) |
 | 2026-12-24 17:00 | p122 | How do train cars lock together by themselves | knuckle coupler | janney coupler, railroad coupler, train coupler, AAR type E coupler, automatic coupler, cut lever (knuckle shut by the other coupler, lock drops by gravity behind the knuckle tail; scheduled 22 Dec 10:09 run, Metricool 480233185) |
+| 2026-12-25 17:00 | p123 | Why can't a cam strap slip back | cam buckle | cam strap, cam buckle strap, cam tie-down, cinch strap, toothed cam buckle (spring-loaded toothed cam swings into a smaller gap when the load pulls; scheduled 23 Dec 10:09 run, Metricool METRICOOL_ID) |
 
 Not published (never count as used, but do not re-pitch without a new concept): p023 ratchet-and-pawl, p025 differential, p030 ball bearing alt, p031 Geneva 3D, p033 scissor lift, p042b combination lock alt, p047/p063 stapler, p055 door latch, p057 gas cap, p061 bike quick release.
 
