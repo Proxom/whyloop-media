@@ -8,4 +8,4 @@ HARD GATE (final v2): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 28.07 s, 
 Fresh review v1: visual 4.5 (4/5/5/5/4/4), clarity YES (first round). Visual notes: strap built from rigid planks with kinks, low-poly look, black void behind the cut view, hero too wide, cam cut off at the left in step 2, leader lines off-frame, 'SWINGS DOWN' label on the rising arm, thumb floating. Clarity notes: label on the arm, gap bar empty under 'slides through', no motion at the start of step 3, tab never named, flashes.
 ONE fix pass (rule B band 5, precedent p115 4.5 / p118 4.7; no visual re-score): one continuous smoothed strap ribbon (squeezed under the cam), steel cam/frame, dark gradient backdrop, closer hero, cam inside the frame, meter lower, the swing label on the teeth, load motion starts 0.35 s into step 3, TAB named in step 1, release angle 28 deg, arrows kept on screen, flashes 0.12.
 Remaining: the load arrow head touches the left edge in step 3; the TEETH LIFT tag covers part of the meter in step 4.
-Status: SCHEDULED 25 Dec 2026 17:00 (media/p123).
+Status: SCHEDULED 25 Dec 2026 17:00 (media/p123), Metricool 482128670 PENDING.
