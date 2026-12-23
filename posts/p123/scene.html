@@ -1,0 +1,191 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p123 cam buckle strap "WHY CAN'T IT / SLIP BACK?" (group E, track A). Built from kit/kit.js. Units mm.
+// Side view: x along the strap (+x = tail, -x = load), y up, z across (camera on +z in the cut view). The cam turns about P (kin.py, same polygon).
+// kin.json rows: [t, th, sx, top, thumbY, shake, shot]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK, P = G.P;
+const st = K.makeKit({ fov: 30, bg: 0x1b1e23, envIntensity: 1.1, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+// webbing texture: woven polyester (orange, dark edge stripes); u runs along the strap
+function webTex() { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#e46a1c'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 4) { g.fillStyle = (y / 4) % 2 ? 'rgba(120,40,0,0.20)' : 'rgba(255,190,120,0.12)'; g.fillRect(0, y, 256, 2); }
+  for (let x = 0; x < 256; x += 8) { g.fillStyle = 'rgba(90,25,0,0.22)'; g.fillRect(x, 0, 2, 256); }
+  for (const y of [0, 22, 234, 254]) { g.fillStyle = 'rgba(40,12,0,0.55)'; g.fillRect(0, y, 256, 6); }
+  g.fillStyle = 'rgba(255,230,190,0.55)'; for (const x of [40, 168]) g.fillRect(x, 60, 10, 136);   // printed marks: show the strap sliding
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+const WT = webTex();
+const M = {
+  zinc: phys({ color: 0xd7dde4, metalness: 1, roughness: 0.26, envMapIntensity: 1.35, bumpMap: K.grainTex(5, 12), bumpScale: 0.02 }),
+  frame: KM.steel,
+  cam: phys({ color: 0xe2d6a8, metalness: 1, roughness: 0.22, envMapIntensity: 1.5, bumpMap: K.grainTex(11, 10), bumpScale: 0.02, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
+  pin: KM.chrome, spring: phys({ color: 0x9fc4ff, metalness: 0.9, roughness: 0.3, envMapIntensity: 1.2 }),
+  skin: phys({ color: 0xd39b7a, metalness: 0, roughness: 0.55, sheen: 0.4, sheenColor: new THREE.Color(0xffd0b0) }),
+  nail: phys({ color: 0xf0d0c4, metalness: 0, roughness: 0.25, clearcoat: 0.8 }),
+};
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+const ext = (pts, z0, z1, mat, bev = 0.4, holes = []) => S.extrude(S.shapeOf(pts, holes), z0, z1, mat, bev, 24);
+const cylZ = (r, h, mat, seg = 32) => { const g = new THREE.CylinderGeometry(r, r, h, seg); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, mat); };
+const boxM = (x0, y0, z0, x1, y1, z1, mat, r = 0.6) => { const g = new K.RBox(x1 - x0, y1 - y0, z1 - z0, 2, r); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m; };
+// ---------- wooden crate (the load) ----------
+const CT = -1.6;
+{ const t = S.woodTex(9, 6); t.repeat.set(0.9, 0.9); const mt = phys({ map: t, roughness: 0.72, bumpMap: t, bumpScale: 0.5 });
+  const top = add(boxM(-150, CT - 300, -130, 150, CT, 130, mt, 4), scene);
+  const t2 = S.woodTex(4, 20); t2.repeat.set(2.4, 2.4); const bench = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), phys({ map: t2, roughness: 0.8, bumpMap: t2, bumpScale: 0.4, color: 0x8a7a6a }));
+  bench.rotation.x = -Math.PI / 2; bench.position.y = CT - 300; bench.receiveShadow = true; scene.add(bench);
+  for (const y of [CT - 100, CT - 200]) add(boxM(-151, y - 1.5, -131, 151, y + 1.5, 131, phys({ color: 0x2a1a0e, roughness: 0.9 }), 0.5), scene); }   // plank gaps
+// ---------- strap: ONE continuous smoothed ribbon (bottom line path, thickness along the left normal); the texture slides with sx ----------
+const SW = 12.5, PER = 40, TH0 = 3.0;   // half width, texture period (mm), thickness (drawn ~2x)
+const PATH = [[-150.6, -170], [-150.6, CT], [-25, CT], [-17, 0], [17, 0], [25, CT], [118, CT]];
+const SP = []; for (let i = 0; i < PATH.length - 1; i++) { const [a, b] = [PATH[i], PATH[i + 1]]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const n = Math.ceil(L / 1.0);
+  for (let j = 0; j < n; j++) SP.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n]); } SP.push(PATH[PATH.length - 1]);
+const SM = SP.map((p, i) => { if (i < 4 || i > SP.length - 5) return p; let x = 0, y = 0, c = 0; for (let k = -4; k <= 4; k++) { x += SP[i + k][0]; y += SP[i + k][1]; c++; } return [x / c, y / c]; });
+const NS = SM.length, ARC = [0]; for (let i = 1; i < NS; i++) ARC.push(ARC[i - 1] + Math.hypot(SM[i][0] - SM[i - 1][0], SM[i][1] - SM[i - 1][1]));
+const NRM = SM.map((p, i) => { const q = SM[Math.min(NS - 1, i + 1)], o = SM[Math.max(0, i - 1)]; const dx = q[0] - o[0], dy = q[1] - o[1], l = Math.hypot(dx, dy); return [-dy / l, dx / l]; });
+const sPos = new Float32Array(NS * 8 * 3), sUV = new Float32Array(NS * 8 * 2), sIdx = [];
+// 8 verts per sample: top(-z,+z), bottom(-z,+z), sideA(top,bottom at -z), sideB(top,bottom at +z)
+for (let i = 0; i < NS; i++) { const u = ARC[i] / PER; const uv = [[u, 0], [u, 1], [u, 0], [u, 1], [u, 0.02], [u, 0], [u, 0.98], [u, 1]]; for (let k = 0; k < 8; k++) { sUV[(i * 8 + k) * 2] = uv[k][0]; sUV[(i * 8 + k) * 2 + 1] = uv[k][1]; }
+  if (i < NS - 1) { const q = (k) => i * 8 + k, r = (k) => (i + 1) * 8 + k;
+    sIdx.push(q(0), q(1), r(1), q(0), r(1), r(0));  sIdx.push(q(2), r(3), q(3), q(2), r(2), r(3));
+    sIdx.push(q(4), r(5), q(5), q(4), r(4), r(5));  sIdx.push(q(6), q(7), r(7), q(6), r(7), r(6)); } }
+const sGeo = new THREE.BufferGeometry(); sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute('uv', new THREE.BufferAttribute(sUV, 2)); sGeo.setIndex(sIdx);
+let lastTop = -1;
+function strapShape(top) { if (Math.abs(top - lastTop) < 1e-4) return; lastTop = top;
+  for (let i = 0; i < NS; i++) { const [x, y] = SM[i], [nx, ny] = NRM[i]; const w = Math.max(0, Math.min(1, (16 - Math.abs(x)) / 4)); const th = TH0 + (top - TH0) * w;
+    const tx = x + nx * th, ty = y + ny * th; const V8 = [[tx, ty, -SW], [tx, ty, SW], [x, y, -SW], [x, y, SW], [tx, ty, -SW], [x, y, -SW], [tx, ty, SW], [x, y, SW]];
+    for (let k = 0; k < 8; k++) sPos.set(V8[k], (i * 8 + k) * 3); }
+  sGeo.attributes.position.needsUpdate = true; sGeo.computeVertexNormals(); sGeo.computeBoundingSphere(); }
+strapShape(TH0);
+const STEX = WT; STEX.repeat.set(1, 1);
+const STRAP = add(new THREE.Mesh(sGeo, phys({ map: STEX, roughness: 0.78, sheen: 0.5, sheenColor: new THREE.Color(0xffa060), bumpMap: STEX, bumpScale: 0.35, side: THREE.DoubleSide })), scene);
+// ---------- buckle frame ----------
+const FR = new THREE.Group(); scene.add(FR);
+add(boxM(-17, -1.6, -15, 17, 0, 15, M.frame, 0.5), FR);                                   // base plate
+const wallPts = [[-17, -1.6], [17, -1.6], [17, 4], [14, 9], [6, 15], [-3, 17.5], [-12, 16], [-17, 11]];
+const pinHole = S.circle(P[0], P[1], G.PIN_R + 0.15, 28, false);
+const WALLF = add(ext(wallPts, -15, -13.4, M.frame, 0.35, [pinHole]), FR);
+const nearMat = M.frame.clone(); nearMat.transparent = true;
+const WALLN = add(ext(wallPts, 13.4, 15, nearMat, 0.35, [pinHole]), FR);
+{ const p = add(cylZ(G.PIN_R, 31.6, M.pin, 24), FR); p.position.set(P[0], P[1], 0);                      // pin + rivet heads
+  for (const z of [16.2, -16.2]) { const h = add(cylZ(3.3, 1.4, M.pin, 24), FR); h.position.set(P[0], P[1], z); } }
+// ---------- cam (turns about P) ----------
+const CAMG = new THREE.Group(); CAMG.position.set(P[0], P[1], 0); scene.add(CAMG);
+const CAM = add(ext(G.CAM, -9, 9, M.cam, 0.4, [S.circle(0, 0, G.PIN_R + 0.1, 28, false)]), CAMG);
+// torsion spring on the pin (between the cam and the near wall) + its leg on the cam
+const SPR = K.spring(M.spring, { R: 3.5, wire: 0.75, turns: 4, len: 4.0 }); const SPG = new THREE.Group(); SPG.rotation.x = Math.PI / 2; SPG.position.set(P[0], P[1], 13.2); SPG.add(SPR); scene.add(SPG);
+{ const leg = add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 9, 10), M.spring), CAMG); leg.position.set(-5.5, 5.0, 10.6); leg.rotation.z = Math.atan2(5.0, -5.5) - Math.PI / 2; }
+// ---------- thumb (step 4) ----------
+const TH = new THREE.Group(); scene.add(TH);
+{ const g = new THREE.CapsuleGeometry(7, 22, 8, 24); const m = add(new THREE.Mesh(g, M.skin), TH); m.position.set(0, 7 + 11, 0); m.scale.set(1, 1, 0.82);
+  const n = add(new THREE.Mesh(new THREE.SphereGeometry(6.2, 24, 16), M.nail), TH); n.scale.set(0.8, 1.2, 0.3); n.position.set(-2.8, 10, 5.3); }
+{ const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#0e1116'); gr.addColorStop(0.55, '#2b3038'); gr.addColorStop(1, '#3a332c'); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const bd = new THREE.Mesh(new THREE.PlaneGeometry(3000, 1400), new THREE.MeshBasicMaterial({ map: t })); bd.position.set(0, 300, -700); scene.add(bd); }
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 5, 0), 70, { key: 2.3, rim: 1.6, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[6] !== b[6]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const rad = (d) => d * Math.PI / 180;
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function cutFade(t) { if (t < T.cutIn || t >= T.back) return 1; return Math.max(0.0, 1 - (t - T.cutIn) / 0.6); }
+function setScene(t) {
+  const k = KK = kin(t); const [_, th, sx, top, thumbY, sh, shot] = k;
+  CAMG.rotation.z = rad(th);
+  STEX.offset.x = -(sx) / PER; strapShape(top);
+  const f = cutFade(t); nearMat.opacity = f; WALLN.visible = f > 0.02; SPG.visible = true;
+  TH.visible = shot === 4 && thumbY < 46; TH.position.set((G.THX[0] + G.THX[1]) / 2, thumbY, 0); TH.rotation.z = 0;
+  K.glow(CAM, (t > T.vo1 + 0.8 && t < T.s2) || (t > T.s3 && t < T.s4) || (t > T.rlA && t < T.back) ? 0.55 : 0);
+  K.glow(SPR, (t > T.vo1 + 0.3 && t < T.vo1 + 2.2) ? 0.7 : 0, 0x7dff9a);
+  K.shoot(st, CAMK, t);
+  if (sh > 0.5) { const u = (t % 0.3); const a = 0.6 * (1 - u / 0.3); st.camera.position.x += a * Math.sin(u * 140); st.camera.position.y += a * Math.cos(u * 115); st.camera.updateMatrixWorld(); }
+}
+// ---------- camera: [t, tx, ty, tz, dist, elev, azim] (orbit about the target; azim 0 = from +z) ----------
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const CAMK = [ck(0, -7, 9, 235, 30, 26), ck(T.cutIn - 0.01, -5, 8, 220, 28, 22),
+  ck(T.cutIn, -5, 7, 178, 8, 0), ck(T.s2 - 0.01, -5, 7, 168, 8, 0),
+  ck(T.s2, -4, 6, 188, 8, 0), ck(T.s3 - 0.01, -4, 6, 184, 8, 0),
+  ck(T.s3, -8, 7, 182, 8, 0), ck(T.loadA, -6, 7, 165, 8, 0), ck(T.s4 - 0.01, -6, 7, 162, 8, 0),
+  ck(T.s4, -10, 12, 200, 8, 0), ck(T.ans - 0.01, -10, 12, 198, 8, 0),
+  ck(T.ans, -5, 2, 178, 8, 0), ck(T.back - 0.01, -5, 2, 172, 8, 0), ck(T.back, -7, 9, 235, 30, 26), ck(LOOP, -7, 9, 235, 30, 26)];
+// ---------- overlay ----------
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+const cp = (x, y, z = 0) => K.screenOf(st, CAMG, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function seg2(g2, a, p, q, color = '#ffd21f', w = 6, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; if (dash) g2.setLineDash(dash);
+  g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.lineWidth = w + 6; g2.beginPath(); g2.moveTo(...p); g2.lineTo(...q); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = w; g2.stroke(); g2.restore(); }
+// turn arrow about a screen point; dir +1 = counterclockwise on screen (tips up), -1 = clockwise (swings down)
+function turnArrow(g2, a, x, y, R, dir, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round';
+  const a0 = dir > 0 ? 0.15 * Math.PI : 0.85 * Math.PI, a1 = dir > 0 ? 0.85 * Math.PI : 0.15 * Math.PI;  // lower arc (screen y down): through the bottom
+  for (const [c, w] of [['rgba(0,0,0,0.8)', 14], [color, 8]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.beginPath(); g2.arc(x, y, R, a0, a1, dir < 0); g2.stroke(); }
+  const ex = x + R * Math.cos(a1), ey = y + R * Math.sin(a1); const s = dir < 0 ? -1 : 1; const tx = -Math.sin(a1) * s, ty = Math.cos(a1) * s;
+  g2.fillStyle = color; g2.strokeStyle = '#000'; g2.lineWidth = 4; g2.beginPath(); g2.moveTo(ex + tx * 28, ey + ty * 28); g2.lineTo(ex - ty * 17, ey + tx * 17); g2.lineTo(ex + ty * 17, ey - tx * 17); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+// GAP / SQUEEZE meter (the real gap is a fraction of a mm: the bars show it bigger)
+function meter(g2, a, gap, sq, y = 1255) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const x0 = 330, W = 470, h = 40;
+  g2.fillStyle = 'rgba(12,14,20,0.82)'; S.rrect(g2, 80, y - 70, 840, 165, 22); g2.fill(); g2.font = '46px Anton'; g2.textAlign = 'right'; g2.textBaseline = 'middle';
+  const row = (yy, label, v, col) => { g2.fillStyle = '#fff'; g2.fillText(label, x0 - 22, yy); g2.fillStyle = 'rgba(255,255,255,0.15)'; S.rrect(g2, x0, yy - h / 2, W, h, 10); g2.fill();
+    g2.fillStyle = col; S.rrect(g2, x0, yy - h / 2, Math.max(0, W * Math.min(1, v)), h, 10); g2.fill(); };
+  row(y - 20, 'GAP', gap, '#7fd4ff'); row(y + 42, 'SQUEEZE', sq, '#ff5a3d'); g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, th, sx, top, thumbY, sh, shot] = k;
+  for (const x of [T.cutIn, T.s2, T.s3, T.s4, T.ans]) K.TXT.flash(g2, 0.12 * Math.max(0, 1 - Math.abs(t - x) / 0.09)); K.TXT.flash(g2, 0.1 * Math.max(0, 1 - Math.abs(t - T.back) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = hard(t, T.ans, T.back);
+  const gapV = Math.max(0, Math.min(1, (th - G.TH.rest) / (G.TH.open - G.TH.rest))), sqV = Math.max(0, Math.min(1, (3.0 - top) / (3.0 - G.TOP_BITE)));
+  const piv = wp(P[0], P[1], 9), tooth = wp(1.0, top, 9), tailP = wp(24, 1.5, SW), loadP = wp(-30, 1.5, SW), camP = cp(4, -3, 9);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, "WHY CAN'T IT", 'SLIP BACK?', 104);
+    const bk = wp(-2, 8, 15); K.TXT.circle(g2, t > 0.6 ? 1 : 0, bk[0], bk[1], 120, [-260, 230]);
+    if (t > H.pullA - 0.1 && t < H.pullB + 0.1) { const a = wp(14, 2, SW); arrowC(g2, 1, a[0] - 150, a[1] + 120, a[0] + 40, a[1] + 120, 30, '#ff7a3d'); big(g2, 'PULL: IT SLIDES', '#ff7a3d', 1395, 66); }
+    if (t > H.loadA && t < 2.45) { const a = wp(-24, 2, SW); arrowC(g2, 1, a[0] + 150, a[1] + 120, a[0] - 30, a[1] + 120, 30, '#ff5a3d'); big(g2, t > H.hold ? 'BACK? IT HOLDS!' : 'NOW PULL IT BACK...', t > H.hold ? '#ffd21f' : '#ffffff', 1395, 70); } }
+  if (s1) { if (t < T.s1 + 1.0) big(g2, 'SIDE WALL REMOVED', '#ffffff', 1395, 58);
+    S.tag(g2, t > T.vo1 + 0.3 ? 1 : 0, 'SPRING', ...wp(P[0], P[1] + 3.5, 13.4), 150, -110, 52, '#7dff9a');
+    if (t > T.vo1 + 0.5) turnArrow(g2, 1, piv[0], piv[1], 120, -1, '#7dff9a');
+    S.tag(g2, t > T.vo1 + 1.3 ? 1 : 0, 'CAM', ...cp(-4, 3, 9), -190, 70, 54, '#ffd21f');
+    S.tag(g2, t > T.vo1 + 2.0 ? 1 : 0, 'TEETH', ...tooth, 170, 40, 50, '#ffd21f');
+    S.tag(g2, t > T.vo1 + 2.6 ? 1 : 0, 'STRAP', ...wp(-22, 1.5, SW), 40, 150, 50, '#ff9a4d'); S.tag(g2, t > T.vo1 + 3.0 ? 1 : 0, 'TAB', ...cp(-18, 14, 9), 60, -150, 50, '#ffffff');
+    if (t > T.vo1 + 2.2) big(g2, 'TEETH PINCH THE STRAP', '#ffffff', 1395, 60); }
+  if (s2) { meter(g2, 1, gapV, sqV);
+    const on = t > T.pullA - 0.2 && t < T.pullB + 0.2; if (on) { arrowC(g2, 1, tailP[0] - 60, tailP[1] + 70, tailP[0] + 130, tailP[1] + 70, 28, '#ff7a3d'); S.tag(g2, 1, 'PULL THE TAIL', ...tailP, 60, -180, 50, '#ff7a3d'); }
+    if (on && gapV > 0.3) { turnArrow(g2, 1, piv[0], piv[1], 120, 1, '#7fd4ff'); S.tag(g2, 1, 'CAM TIPS UP', ...cp(-14, 12, 9), -120, -90, 50, '#7fd4ff'); arrowC(g2, 1, tooth[0] - 50, tooth[1] + 36, tooth[0] + 60, tooth[1] + 36, 16, '#ffd21f'); }
+    if (t > T.pullA + 1.2 && t < T.pullB) big(g2, 'THE STRAP SLIDES THROUGH', '#7fd4ff', 1395, 60); }
+  if (s3) { meter(g2, 1, gapV, sqV);
+    if (t > T.s3 + 0.15) { arrowC(g2, 1, loadP[0] + 150, loadP[1] + 70, loadP[0] - 40, loadP[1] + 70, 28 + 10 * sqV, '#ff5a3d'); S.tag(g2, 1, 'LOAD PULLS BACK', ...loadP, -40, -200, 50, '#ff5a3d'); }
+    if (t > T.loadA && t < T.loadB + 0.6) { turnArrow(g2, 1, piv[0], piv[1], 120, -1, '#ff5a3d'); arrowC(g2, 1, tooth[0] + 50, tooth[1] + 36, tooth[0] - 60, tooth[1] + 36, 16, '#ffd21f'); }
+    if (t > T.loadA + 0.8) { seg2(g2, 1, piv, tooth, '#ffffff', 4, [12, 9]); S.tag(g2, 1, 'TEETH SWING DOWN: SMALLER GAP', ...tooth, 40, 85, 46, '#ff5a3d'); }
+    if (t > T.loadB) big(g2, 'HARDER PULL = HARDER SQUEEZE', '#ffd21f', 1395, 60); }
+  if (s4) { meter(g2, 1, gapV, sqV);
+    if (thumbY < 46) { const tp = wp((G.THX[0] + G.THX[1]) / 2, thumbY + 14, 9); S.tag(g2, 1, 'PRESS THE TAB', ...tp, 150, 30, 52, '#ffffff'); }
+    if (t > T.pressA) { turnArrow(g2, 1, piv[0], piv[1], 120, 1, '#7fd4ff'); S.tag(g2, 1, 'TEETH LIFT', ...tooth, 80, 85, 50, '#7fd4ff'); }
+    if (t > T.slipA + 0.2) { arrowC(g2, 1, loadP[0] + 150, loadP[1] + 70, loadP[0] - 40, loadP[1] + 70, 26, '#7fd4ff'); big(g2, 'TEETH UP: THE STRAP LETS GO', '#7fd4ff', 1395, 60); } }
+  K.TXT.step(g2, s1, 1, 'A SPRING PUSHES THE CAM', 64);
+  K.TXT.step(g2, s2, 2, 'PULL THE TAIL: IT TIPS UP', 62);
+  K.TXT.step(g2, s3, 3, 'PULL BACK: IT BITES', 64);
+  K.TXT.step(g2, s4, 4, 'PRESS THE TAB TO RELEASE', 60);
+  if (an) { if (t > T.rlA) { arrowC(g2, 1, loadP[0] + 150, loadP[1] + 70, loadP[0] - 40, loadP[1] + 70, 30, '#ff5a3d'); turnArrow(g2, 1, piv[0], piv[1], 120, -1, '#ff5a3d'); }
+    const yy = 1250; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, 'PULLING BACK ONLY', S.CX, yy - 10, 62, '#ffffff'); S.outlined(g2, 'SWINGS THE CAM TIGHTER', S.CX, yy + 85, 62, '#ffd21f'); g2.restore(); }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "text": "Why can't a cam strap slip back?",
+  "dur": 1.749
+ },
+ {
+  "i": 1,
+  "text": "Inside the buckle, a spring pushes a toothed cam down onto the strap.",
+  "dur": 3.627
+ },
+ {
+  "i": 2,
+  "text": "Pull the tail, and the strap drags the teeth forward. The cam tips up, so the strap slides through.",
+  "dur": 5.077
+ },
+ {
+  "i": 3,
+  "text": "Now the load pulls back. The teeth drag the cam the other way. It swings down, into a smaller gap, so it squeezes harder.",
+  "dur": 6.869
+ },
+ {
+  "i": 4,
+  "text": "To let go, press the tab. It lifts the cam off the strap.",
+  "dur": 3.072
+ },
+ {
+  "i": 5,
+  "text": "Pulling back only swings the cam tighter.",
+  "dur": 1.984
+ }
+]
