@@ -1,0 +1,163 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p124 bike chain quick link "WHY DOESN'T IT / COME APART?" (group V, track A). Built from kit/kit.js. Units mm.
+// x along the chain, y up (plate normal), z across. Plate A = top gold plate (pin down at its left end, slot at its right end); plate B = bottom (pin up at its right end).
+// kin.json rows: [t, s, yA, yC, yB, shake, shot]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK, P = G.P, R = G.R, Y = G.Y;
+const st = K.makeKit({ fov: 30, bg: 0x1b1e23, envIntensity: 1.15, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  gold: phys({ color: 0xe8bf5c, metalness: 1, roughness: 0.24, envMapIntensity: 1.5, bumpMap: K.grainTex(11, 10), bumpScale: 0.01, clearcoat: 0.3, clearcoatRoughness: 0.25 }),
+  plate: phys({ color: 0x8e959e, metalness: 1, roughness: 0.32, envMapIntensity: 1.3, bumpMap: K.grainTex(5, 12), bumpScale: 0.01 }),
+  inner: phys({ color: 0x5d636c, metalness: 1, roughness: 0.38, envMapIntensity: 1.2 }),
+  roller: phys({ color: 0xb9c0c8, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 }),
+  pin: KM.chrome,
+};
+const add = (m, p) => { m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+// a flat part in the x-z plane: 2D outline (x, w) with w = -z, from y0 to y1
+function slab(pts, holes, y0, y1, mat, bev = 0.18) { const m = S.extrude(S.shapeOf(pts, holes), y0, y1, mat, bev, 32); m.geometry.rotateX(-Math.PI / 2); m.geometry.computeVertexNormals(); return m; }
+const scaleW = (pts, k, kx = 1) => pts.map(([x, w]) => [x * kx, w * k]);
+// pin along y from a lathe profile [[r, y], ...]
+const lathe = (prof, mat) => new THREE.Mesh(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 40), mat);
+function pinProf(parts, up) {   // up: neck/end above the body (pin B), else below (pin A); 0.12 chamfers
+  const b = parts.body, n = parts.neck, e = parts.end, c = 0.14;
+  if (up) return [[0, b[0] - 0.28], [1.95, b[0] - 0.28], [1.95, b[0] - 0.05], [R.pin, b[0]], [R.pin, b[1]], [R.neck, b[1] + c], [R.neck, n[1] - c], [R.pin, n[1]], [R.pin, e[1] - c], [R.pin - c, e[1]], [0, e[1]]];
+  return [[0, e[0]], [R.pin - c, e[0]], [R.pin, e[0] + c], [R.pin, e[1]], [R.neck, n[0] + c], [R.neck, n[1] - c], [R.pin, n[1]], [R.pin, b[1]], [1.95, b[1] + 0.05], [1.95, b[1] + 0.28], [0, b[1] + 0.28]];
+}
+// ---------- bench + backdrop ----------
+{ const t2 = S.woodTex(4, 0); t2.repeat.set(0.9, 0.9); const bench = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), phys({ map: t2, roughness: 0.78, bumpMap: t2, bumpScale: 0.2, color: 0xb49c82 }));
+  bench.rotation.x = -Math.PI / 2; bench.position.y = Y.bench; bench.receiveShadow = true; scene.add(bench);
+  const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#0e1116'); gr.addColorStop(0.6, '#2b3038'); gr.addColorStop(1, '#3a332c'); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const bd = new THREE.Mesh(new THREE.PlaneGeometry(3000, 900), new THREE.MeshBasicMaterial({ map: t })); bd.position.set(0, 300, -700); scene.add(bd); }
+// ---------- chain ends (one group per side; roller k=0 carries the quick-link pin) ----------
+const OUTER = scaleW(G.PLATE, 0.93), INNERP = scaleW(G.PLATE, 0.84);
+const holeC = (x, r) => S.circle(x, 0, r, 32, false);
+function chainEnd(side) {
+  const g = new THREE.Group(); scene.add(g); const NR = 8;
+  for (let k = 0; k < NR; k++) { const x = side * k * P;
+    const r = add(slab(S.circle(x, 0, R.roll, 48, true), [holeC(x, R.bore)], Y.R[0], Y.R[1], M.roller, 0.25), g);
+    if (k > 0) add(lathe([[0, -0.32], [1.6, -0.32], [1.9, -0.12], [1.9, Y.A[1] + 0.12], [1.6, Y.A[1] + 0.32], [0, Y.A[1] + 0.32]], M.pin), g).position.set(x, 0, 0); }
+  for (let k = 0; k < NR - 1; k += 2) { const xc = side * (k + 0.5) * P;     // inner links (k, k+1)
+    for (const [a, b] of Y.I) add(slab(INNERP.map(([x, w]) => [x + xc, w]), [holeC(xc - P / 2, R.bore), holeC(xc + P / 2, R.bore)], a, b, M.inner, 0.15), g); }
+  for (let k = 1; k < NR - 1; k += 2) { const xc = side * (k + 0.5) * P;     // outer links (k, k+1)
+    for (const [a, b] of [Y.B, Y.A]) add(slab(OUTER.map(([x, w]) => [x + xc, w]), [], a, b, M.plate, 0.18), g); }
+  return g; }
+const CL = chainEnd(-1), CR = chainEnd(1);
+// ---------- quick link: plate A (top) + pin A, plate B (bottom) + pin B ----------
+const QA = new THREE.Group(), QB = new THREE.Group(); scene.add(QA, QB);
+const PLA = add(slab(G.PLATE, [G.SLOT_A], Y.A[0], Y.A[1], M.gold, 0.2), QA);
+const PINA = add(lathe(pinProf(Y.PA, false), M.pin), QA); PINA.position.x = -P / 2;
+const PLB = add(slab(G.PLATE, [G.SLOT_B], Y.B[0], Y.B[1], M.gold, 0.2), QB);
+const PINB = add(lathe(pinProf(Y.PB, true), M.pin), QB); PINB.position.x = P / 2;
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(0, 3, 0), 60, { key: 2.3, rim: 1.5, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ---------- kinematics ----------
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[6] !== b[6]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, s, yA, yC, yB, sh, shot] = k;
+  CL.position.set(-s / 2, yC, 0); CR.position.set(s / 2, yC, 0);
+  QA.position.set(-s / 2 + P / 2, yC + yA, 0); QB.position.set(s / 2 - P / 2, yC + yB, 0);
+  const pinOn = (t > T.s2 + 0.3 && t < T.s4 + 0.2) || (t > T.rpA && t < T.back) || (t < T.cutIn && t > H.pullA);
+  K.glow(PINB, pinOn ? 0.6 : 0, 0x46c8ff); K.glow(PINA, (t > T.vo1 + 1.4 && t < T.s2) ? 0.6 : 0, 0x46c8ff);
+  K.glow(PLA, (t > T.vo1 + 0.4 && t < T.vo1 + 1.6) || (t > T.liftA - 0.2 && t < T.ans) ? 0.35 : 0);
+  K.shoot(st, CAMK, t);
+  if (sh > 0.5) { const u = (t % 0.25); const a = 0.25 * (1 - u / 0.25); st.camera.position.x += a * Math.sin(u * 140); st.camera.position.y += a * Math.cos(u * 115); st.camera.updateMatrixWorld(); }
+}
+// ---------- camera: [t, tx, ty, tz, dist, elev, azim] ----------
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const XS = P / 2;
+const CAMK = [ck(0, 0, 3, 168, 50, 10), ck(T.cutIn - 0.01, 0, 3, 150, 54, 8),
+  ck(T.cutIn, 0, 10, 178, 26, 24), ck(T.vo1 + 2.4, 0, 9, 168, 28, 20), ck(T.s2 - 0.01, 0, 4, 150, 40, 12),
+  ck(T.s2, 0, 4, 138, 64, 0), ck(T.s3 - 0.01, 0.5, 4, 132, 66, 0),
+  ck(T.s3, XS, 6, 74, 72, 0), ck(T.vo3 + 1.6, XS, 6, 72, 72, 0), ck(T.low, XS, 6.4, 60, 13, 0), ck(T.s4 - 0.01, XS, 6.4, 58, 13, 0),
+  ck(T.s4, 0, 4, 138, 64, 0), ck(T.sqB + 0.3, 0, 4, 136, 64, 0), ck(T.liftA, 0, 8, 158, 36, 14), ck(T.ans - 0.01, 0, 9, 160, 34, 14),
+  ck(T.ans, 0, 8, 158, 36, 14), ck(T.rpA, 0, 5, 140, 52, 8), ck(T.back - 0.01, 0, 4, 136, 56, 6), ck(T.back, 0, 3, 168, 50, 10), ck(LOOP, 0, 3, 168, 50, 10)];
+// ---------- overlay ----------
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function seg2(g2, a, p, q, color = '#ffd21f', w = 6, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; if (dash) g2.setLineDash(dash);
+  g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.lineWidth = w + 6; g2.beginPath(); g2.moveTo(...p); g2.lineTo(...q); g2.stroke(); g2.strokeStyle = color; g2.lineWidth = w; g2.stroke(); g2.restore(); }
+function poly2(g2, a, pts, color = '#ffffff', w = 4, dash = [10, 8]) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.setLineDash(dash); g2.lineJoin = 'round';
+  for (const [c, lw] of [['rgba(0,0,0,0.75)', w + 5], [color, w]]) { g2.strokeStyle = c; g2.lineWidth = lw; g2.beginPath(); pts.forEach((p, i) => i ? g2.lineTo(...p) : g2.moveTo(...p)); g2.closePath(); g2.stroke(); } g2.restore(); }
+// width bar across z (top view: vertical on screen) with end ticks
+function wbar(g2, a, x, y, hw, color, label, side = 1) { if (a <= 0) return; const p = wp(x, y, -hw), q = wp(x, y, hw); g2.save(); g2.globalAlpha = a;
+  for (const [c, lw] of [['rgba(0,0,0,0.85)', 14], [color, 8]]) { g2.strokeStyle = c; g2.lineWidth = lw; g2.lineCap = 'butt'; g2.beginPath(); g2.moveTo(...p); g2.lineTo(...q); g2.stroke();
+    for (const e of [p, q]) { g2.beginPath(); g2.moveTo(e[0] - 22, e[1]); g2.lineTo(e[0] + 22, e[1]); g2.stroke(); } } g2.restore();
+  S.tag(g2, a, label, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, side * 140, side > 0 ? -40 : 40, 46, color); }
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function pulls(g2, a, s, yy, col = '#ff7a3d', w = 28) { const l = wp(-s / 2 - 1.2 * P, yy, 0), r = wp(s / 2 + 1.2 * P, yy, 0);
+  arrowC(g2, a, l[0] + 40, l[1] + 95, l[0] - 150, l[1] + 95, w, col); arrowC(g2, a, r[0] - 40, r[1] + 95, r[0] + 150, r[1] + 95, w, col); }
+function squeeze(g2, a, s, yy, w = 26) { const l = wp(-s / 2 - 1.2 * P, yy, 0), r = wp(s / 2 + 1.2 * P, yy, 0);
+  arrowC(g2, a, l[0] - 150, l[1] + 95, l[0] + 30, l[1] + 95, w, '#7dff9a'); arrowC(g2, a, r[0] + 150, r[1] + 95, r[0] - 30, r[1] + 95, w, '#7dff9a'); }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, s, yA, yC, yB, sh, shot] = k;
+  for (const x of [T.cutIn, T.s2, T.s3, T.s4, T.ans, T.back]) K.TXT.flash(g2, 0.1 * Math.max(0, 1 - Math.abs(t - x) / 0.09));
+  const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.ans), an = hard(t, T.ans, T.back);
+  const xA = -s / 2 + P / 2, xB = s / 2 - P / 2, yTop = Y.A[1] + yC + yA;
+  const slotA = G.SLOT_A.map(([x, w]) => wp(x + xA, yTop + 0.02, -w));
+  const pinEnd = wp(s / 2, Y.PB.end[1] + yC + yB, 0);
+  if (t < T.cutIn) { K.TXT.hook(g2, 1, "WHY DOESN'T IT", 'COME APART?', 104);
+    const c = wp(0, 4, 0); K.TXT.circle(g2, t > 0.5 ? 1 : 0, c[0], c[1], 150, [-230, 260]);
+    S.tag(g2, t > 0.5 ? 1 : 0, 'BIKE CHAIN QUICK LINK', c[0] + 100, c[1] + 110, 40, 120, 48, '#ffd21f');
+    if (t > H.pullA - 0.1 && t < H.tugA) { pulls(g2, 1, s, 3); big(g2, 'PULL: IT LOCKS', '#ff7a3d', 1395, 66); }
+    if (t > H.tugA - 0.1) { const p = wp(xA, yTop, 0); arrowC(g2, 1, p[0], p[1] + 10, p[0], p[1] - 150, 26, '#ffffff'); pulls(g2, 1, s, 3);
+      big(g2, t > H.hold ? 'LIFT IT? IT HOLDS!' : 'NOW TRY TO LIFT IT...', t > H.hold ? '#ffd21f' : '#ffffff', 1395, 66); } }
+  if (s1) { const pA = wp(-s / 2, Y.PA.end[0] + yC + yA, 0), pB = wp(s / 2, Y.PB.end[1] + yC + yB, 0);
+    S.tag(g2, t > T.vo1 + 0.4 ? 1 : 0, 'PLATE', ...wp(xA - 3, yTop, 0), -170, -40, 50, '#ffd21f');
+    S.tag(g2, t > T.vo1 + 1.4 ? 1 : 0, 'PIN', ...pA, -170, 40, 50, '#46c8ff'); S.tag(g2, t > T.vo1 + 1.6 ? 1 : 0, 'PIN', ...pB, 150, 70, 50, '#46c8ff');
+    if (t > T.vo1 + 2.4) { poly2(g2, 1, slotA, '#ffffff'); S.tag(g2, 1, 'KEYHOLE SLOT', ...wp(xA + P / 2 - G.D, yTop, -1.5), 60, -150, 50, '#ffffff'); }
+    if (t > T.vo1 + 2.6) big(g2, 'EACH PLATE: A PIN + A SLOT', '#ffffff', 1395, 60); }
+  if (s2) { poly2(g2, 1, slotA, '#ffffff');
+    if (t < T.pullA) { S.tag(g2, t > T.vo2 + 0.3 ? 1 : 0, 'WIDE END', ...wp(xA + P / 2 - 2 * G.D, yTop, 1.6), -40, 190, 48, '#ffffff'); S.tag(g2, t > T.vo2 + 0.8 ? 1 : 0, 'NARROW END', ...wp(xA + P / 2 + 0.8, yTop, -1.0), 30, -200, 48, '#ffd21f'); }
+    if (t > T.pullA - 0.3) { pulls(g2, 1, s, 4); S.tag(g2, 1, 'CHAIN PULLS', ...wp(s / 2 + 1.5 * P, 4, -3), -20, -230, 50, '#ff7a3d'); }
+    if (t > T.pullA && t < T.pullB + 0.4) { const p = wp(s / 2, Y.PB.end[1], 0); arrowC(g2, 1, p[0] - 50, p[1] + 95, p[0] + 80, p[1] + 95, 16, '#46c8ff'); }
+    if (t > T.pullB) big(g2, 'PINS IN THE NARROW ENDS', '#ffd21f', 1395, 62); }
+  if (s3) { if (t < T.vo3 + 1.7) { poly2(g2, 1, slotA, '#ffffff', 5);
+      wbar(g2, t > T.vo3 + 0.2 ? 1 : 0, s / 2 + 1.0, Y.PB.end[1], R.pin, '#46c8ff', 'PIN END', 1);
+      wbar(g2, t > T.vo3 + 0.8 ? 1 : 0, xA + P / 2 + 1.0, yTop + 0.02, G.R.hw, '#ffd21f', 'NARROW END', -1);
+      if (t > T.vo3 + 1.0) big(g2, 'PIN END: TOO WIDE TO PASS', '#ffd21f', 1395, 60); }
+    if (t > T.low - 0.3) { const p = wp(xA + P / 2 + 3.2, yTop, 3); S.tag(g2, 1, 'PIN END', ...wp(s / 2, Y.PB.end[1] - 0.3, 1.0), 120, -150, 50, '#46c8ff');
+      S.tag(g2, 1, 'PLATE', ...wp(xA + P / 2 + 3.0, yTop - 0.4, 2.5), 80, 170, 50, '#ffd21f');
+      if ((t > T.tugA - 0.2 && t < T.tugB + 0.5) || (t > T.tug2A - 0.2 && t < T.tug2B + 0.5)) arrowC(g2, 1, p[0], p[1] + 60, p[0], p[1] - 110, 26, '#ffffff');
+      const l = wp(XS - 13, Y.A[1], 0); arrowC(g2, 1, l[0] + 120, l[1] + 260, l[0] - 50, l[1] + 260, 26, '#ff7a3d');
+      if (t > T.tugB) big(g2, t > T.tug2B ? 'PULLED = LOCKED' : 'STOPPED BY THE PIN END', t > T.tug2B ? '#ffd21f' : '#ff5a3d', 1395, 62); } }
+  if (s4) { poly2(g2, t < T.liftA ? 1 : 0, slotA, '#ffffff');
+    if (t > T.sqA - 0.3 && t < T.liftA) { squeeze(g2, 1, s, 4); S.tag(g2, 1, 'SQUEEZE', ...wp(s / 2 + 1.5 * P, 4, -3), -20, -230, 50, '#7dff9a'); }
+    if (t > T.sqB && t < T.liftA) S.tag(g2, 1, 'BACK TO THE WIDE END', ...pinEnd, -60, 190, 48, '#46c8ff');
+    if (t > T.liftA - 0.3) { const p = wp(xA, yTop, 0); arrowC(g2, 1, p[0], p[1] - 20, p[0], p[1] - 170, 26, '#7dff9a'); big(g2, 'WIDE END: IT LIFTS OFF', '#7dff9a', 1395, 62); } }
+  K.TXT.step(g2, s1, 1, 'TWO PLATES, TWO PINS', 66);
+  K.TXT.step(g2, s2, 2, 'PULL: THE PINS SLIDE', 66);
+  K.TXT.step(g2, s3, 3, "THE PIN END CAN'T PASS", 64);
+  K.TXT.step(g2, s4, 4, 'SQUEEZE TO OPEN IT', 66);
+  if (an) { if (t > T.rpA - 0.3) pulls(g2, 1, s, 4);
+    const yy = 1250; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+    S.outlined(g2, "THE CHAIN'S OWN PULL", S.CX, yy - 10, 64, '#ffffff'); S.outlined(g2, 'LOCKS THE LINK', S.CX, yy + 85, 68, '#ffd21f'); g2.restore(); }
+  if (t > T.relA - 0.1) squeeze(g2, 1, s, 3, 22);
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,32 @@
+[
+ {
+  "i": 0,
+  "text": "Why doesn't a bike chain come apart at the quick link?",
+  "dur": 2.411
+ },
+ {
+  "i": 1,
+  "text": "A quick link is two plates. Each one has a pin, and a keyhole slot for the other pin.",
+  "dur": 4.523
+ },
+ {
+  "i": 2,
+  "text": "When you pedal, the chain pulls the ends apart. That slides each pin into the narrow end of its slot.",
+  "dur": 5.355
+ },
+ {
+  "i": 3,
+  "text": "The pin's head is wider than that narrow end, so the plate can't lift off. As long as the chain pulls, it stays locked.",
+  "dur": 6.485
+ },
+ {
+  "i": 4,
+  "text": "To open it, squeeze the ends together. The pins slide back to the wide end, and the plate lifts off.",
+  "dur": 5.504
+ },
+ {
+  "i": 5,
+  "text": "The chain's own pull locks the link.",
+  "dur": 1.771
+ }
+]
