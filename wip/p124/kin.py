@@ -18,7 +18,7 @@ YB0, YB1 = 0.0, 0.9            # plate B
 YI = [(0.9, 1.8), (4.2, 5.1)]  # inner plates
 YR = (1.8, 4.2)                # roller
 YA0, YA1 = 5.1, 6.0            # plate A
-GAP = 0.5                      # groove height above/below the plate (how far a plate can lift before the pin end stops it)
+GAP = 1.2                      # groove height above/below the plate (how far a plate can lift before the pin end stops it)
 PB = dict(body=(YB1, YA0), neck=(YA0, YA1 + GAP), end=(YA1 + GAP, YA1 + GAP + 0.8))    # pin B (on plate B, points up)
 PA = dict(body=(YB1, YA0), neck=(YB0 - GAP, YB1), end=(YB0 - GAP - 0.8, YB0 - GAP))    # pin A (on plate A, points down)
 BENCH = PA['end'][0] - 0.02
