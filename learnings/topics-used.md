@@ -104,6 +104,7 @@ Update this file every time a video is scheduled.
 | 2026-12-23 17:00 | p121 | How does a torque wrench know when to click | torque wrench | click torque wrench, micrometer torque wrench, trip block / pawl, break-over wrench (spring-loaded plunger holds a block against the head's pivot arm; scheduled 21 Dec 10:12 run, Metricool 478287998) |
 | 2026-12-24 17:00 | p122 | How do train cars lock together by themselves | knuckle coupler | janney coupler, railroad coupler, train coupler, AAR type E coupler, automatic coupler, cut lever (knuckle shut by the other coupler, lock drops by gravity behind the knuckle tail; scheduled 22 Dec 10:09 run, Metricool 480233185) |
 | 2026-12-25 17:00 | p123 | Why can't a cam strap slip back | cam buckle | cam strap, cam buckle strap, cam tie-down, cinch strap, toothed cam buckle (spring-loaded toothed cam swings into a smaller gap when the load pulls; scheduled 23 Dec 10:09 run, Metricool 482128670) |
+| 2026-12-26 17:00 | p124 | Why doesn't a bike chain come apart | chain quick link | master link, missing link, power link, connecting link, bike chain joining link (grooved pins slide to the narrow ends of keyhole slots under chain tension; scheduled 24 Dec 10:10 run, Metricool 484003057) |
 
 Not published (never count as used, but do not re-pitch without a new concept): p023 ratchet-and-pawl, p025 differential, p030 ball bearing alt, p031 Geneva 3D, p033 scissor lift, p042b combination lock alt, p047/p063 stapler, p055 door latch, p057 gas cap, p061 bike quick release.
 
