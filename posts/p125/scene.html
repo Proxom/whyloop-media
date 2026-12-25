@@ -56,10 +56,10 @@ cutPart(tube(-70, -1, G.BAR[0], G.BAR[1]), M.blue, M.cut, CUT);                 
 cutPart(tube(G.SEAT[0], G.SEAT[1], G.SEAT[2], G.SEAT[3]), M.seat, M.cut, CUT);                    // fixed seat (spring + ring rest)
 const [SX0, SX1, SRI] = G.STOP, [CX0, CR0] = G.CONE[0], [CX1, CR1] = G.CONE[1], [RX0, RX1, RRI, RRO] = G.RUB, [BX0, BX1, BR] = G.BORE2;
 const coneOut = G.CONE_OUT;
-cutPart([[-1, G.BAR[0]], [coneOut[0][0], coneOut[0][1]], [coneOut[1][0], coneOut[1][1]], [coneOut[2][0], coneOut[2][1]], [BX1, BR], [BX0, BR], [RX1, RRO], [RX0, RRO], [CX0, CR0], [SX1, SRI], [SX0, SRI], [SX0, G.BAR[0]]], M.chrome, M.cut, CUT);   // metal tip with the shoulder (stop)
+cutPart([[-1, G.BAR[0]], [coneOut[0][0], coneOut[0][1]], [coneOut[1][0], coneOut[1][1]], [coneOut[2][0], coneOut[2][1]], [BX1, BR], [BX0, BR], [RX1, RRO], [RX0, RRO], [CX0, CR0], [SX1, G.BAR[0]]], M.chrome, M.cut, CUT);   // metal tip with the shoulder (stop)
 cutPart(tube(G.PIPE[0], G.PIPE[1], G.PIPE[2], G.PIPE[3]), M.steel, M.cut, CUT);                   // guide pipe
 cutPart(tube(RX0, RX1, RRI + 0.01, RRO - 0.01), M.rubber, M.rubberCut, CUT);                      // rubber lead grip
-const STOPF = new THREE.Group(); CUT.add(STOPF); cutPart(tube(G.STOP[0], G.STOP[0] + 0.25, G.STOP[2], G.BAR[0] - 0.02), M.chrome, phys({ color: 0xff6a3d, metalness: 0, roughness: 0.5, side: THREE.DoubleSide }), STOPF); STOPF.position.x = -0.01;
+const STOPF = new THREE.Group(); CUT.add(STOPF); cutPart(tube(SX0, SX1, SRI, G.BAR[0]), phys({ color: 0xff9a1f, metalness: 0.3, roughness: 0.35, clearcoat: 0.6 }), phys({ color: 0xffb02e, metalness: 0, roughness: 0.4, side: THREE.DoubleSide }), STOPF);
 const RINGG = new THREE.Group(); CUT.add(RINGG); cutPart(tube(0, G.RING[0], G.RING[1], G.RING[2]), M.ring, M.ringCut, RINGG);
 // chuck (brass): body + flange (full) + 3 jaw fingers (slot facing the camera so two fingers open up/down on screen)
 const CH = new THREE.Group(); CUT.add(CH);
@@ -120,10 +120,9 @@ function setScene(t) {
   LEADE.position.x = Le; BTN.position.x = btn;
   K.glow(CH, (t > T.vo1 + 0.4 && t < T.vo1 + 1.9) || (t > T.oA - 0.2 && t < T.s4) ? 0.5 : 0);
   K.glow(RINGG, (t > T.vo1 + 1.9 && t < T.s2) || (t > T.fB - 0.4 && t < T.fB + 1.0) || (t > T.s5 && t < T.ans) ? 0.5 : 0, 0xfff1b0);
-  K.glow(LEADC, (t > T.fA - 0.2 && t < T.fB + 0.6) ? 0.45 : 0, 0x46c8ff);
   K.glow(SPR, (t > T.rA - 0.3 && t < T.vo4 + 3.0) ? 0.6 : 0, 0xff8a3d);
   K.glow(RUBM, (t > T.vo4 + 2.7 && t < T.s5 + 0.4) ? 0.6 : 0, 0x46ffd2);
-  K.glow(STOPF, (t > T.fB - 0.15 && t < T.s3 + 0.3) || (t > T.pB - 0.1 && t < T.pB + 0.8) ? 0.9 : 0, 0xff5a3d);
+  K.glow(STOPF, (t > T.fB - 0.15 && t < T.s3 + 0.3) || (t > T.pB - 0.1 && t < T.pB + 0.8) ? 0.8 : 0, 0xffd21f);
   K.shoot(st, ext ? CAME : CAMC, t);
   if (sh > 0.5) { const u = (t % 0.25); const a = 0.22 * (1 - u / 0.25); st.camera.position.x += a * Math.sin(u * 140); st.camera.position.y += a * Math.cos(u * 115); st.camera.updateMatrixWorld(); }
 }
@@ -133,8 +132,8 @@ const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
 const TW = tipW(), MID = V(-52, 0, 0).applyMatrix4(EXT.matrixWorld);
 const CAME = [ck(0, MID.x, MID.y + 6, 540, 62, 4, MID.z), ck(0.95, MID.x, MID.y + 6, 520, 62, 4, MID.z), ck(1.35, TW.x - 4, TW.y, 92, 52, 14, TW.z - 2), ck(T.cutIn, TW.x - 5, TW.y, 86, 52, 16, TW.z - 2),
   ck(T.back, TW.x - 5, TW.y, 86, 52, 16, TW.z - 2), ck(T.back + 0.5, TW.x - 5, TW.y, 90, 54, 14, TW.z - 2), ck(LOOP - 0.05, MID.x, MID.y + 6, 540, 62, 4, MID.z), ck(LOOP, MID.x, MID.y + 6, 540, 62, 4, MID.z)];
-const CAMC = [ck(0, 4, 0, 96, 12, 8), ck(T.s1, 4, 0, 96, 12, 8), ck(T.vo1 + 3.4, 4, 0, 84, 10, 2), ck(T.s2 - 0.01, 4, 0, 84, 10, 2), ck(T.s2, 5.5, 0, 84, 10, 0), ck(T.s3 - 0.01, 5.5, 0, 82, 10, 0),
-  ck(T.s3, 4.5, 0.3, 64, 12, 0), ck(T.s4 - 0.01, 4.5, 0.3, 62, 12, 0), ck(T.s4, 3, 0, 84, 10, 0), ck(T.s5 - 0.01, 3, 0, 82, 10, 0),
+const CAMC = [ck(0, 5, 0, 122, 12, 6), ck(T.s1, 5, 0, 122, 12, 6), ck(T.vo1 + 3.4, 4, 0, 84, 10, 2), ck(T.s2 - 0.01, 4, 0, 84, 10, 2), ck(T.s2, 5.5, 0, 84, 10, 0), ck(T.s3 - 0.01, 5.5, 0, 82, 10, 0),
+  ck(T.s3, 4.5, 0.3, 74, 12, 0), ck(T.s4 - 0.01, 4.5, 0.3, 72, 12, 0), ck(T.s4, 3, 0, 84, 10, 0), ck(T.s5 - 0.01, 3, 0, 82, 10, 0),
   ck(T.s5, 3, 0.3, 70, 12, 0), ck(T.ans - 0.01, 3, 0.3, 68, 12, 0), ck(T.ans, 5, 0, 84, 10, 0), ck(LOOP, 5, 0, 84, 10, 0)];
 // ================= overlay =================
 const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
@@ -161,20 +160,21 @@ function overlay(t) {
     const pt = wp(tip.x, tip.y, tip.z), pb = wp(bt.x, bt.y, bt.z);
     if (t < 1.1) { const dx = pt[0] - pb[0], dy = pt[1] - pb[1], L = Math.hypot(dx, dy); arrowC(g2, t > 0.25 ? 1 : 0, pb[0] - dx / L * 190, pb[1] - dy / L * 190, pb[0] - dx / L * 20, pb[1] - dy / L * 20, 26, '#ffffff'); }
     const cl = (t > H.c1 && t < H.c1 + 0.6) || (t > H.c2 && t < H.c2 + 0.6); if (cl) big(g2, 'CLICK!', '#ffffff', 1395, 80);
-    if (t > 1.35) { K.TXT.circle(g2, 1, pt[0], pt[1], 120, [-220, 250]); S.tag(g2, 1, 'LEAD', pt[0] - 60, pt[1] + 90, -60, 150, 50, '#ffd21f'); } }
+    if (t > 1.35) { K.TXT.circle(g2, 1, pt[0], pt[1], 120, [-280, 40]); S.tag(g2, 1, 'LEAD', pt[0] - 70, pt[1] - 70, -80, -120, 50, '#ffd21f'); } }
   if (shot > 0.5) {
     const jawTop = wp(c - 1.2, 2.3, 0), ringTop = wp(r + G.RING[0] / 2, G.RING[2], 0), leadP = wp(17, 0.7, 0), stopP = wp(G.STOP[0] + 0.5, G.STOP[2] + 0.4, 0), rubP = wp((G.RUB[0] + G.RUB[1]) / 2, -G.RUB[3] + 0.2, 0);
-    if (s1) { S.tag(g2, t > T.vo1 + 0.5 ? 1 : 0, 'JAWS', ...wp(c - 2.5, -1.9, 0), -120, 170, 50, '#ffd21f'); S.tag(g2, t > T.vo1 + 0.3 ? 1 : 0, 'LEAD', ...leadP, 80, -170, 50, '#46c8ff');
+    if (s1) { S.tag(g2, t > T.vo1 + 0.5 ? 1 : 0, '3 JAWS (ONE BEHIND)', ...wp(c - 2.5, -1.9, 0), -120, 170, 50, '#ffd21f'); S.tag(g2, t > T.vo1 + 0.3 ? 1 : 0, 'LEAD', ...wp(13, 0.7, 0), 60, -170, 50, '#46c8ff');
       S.tag(g2, t > T.vo1 + 2.0 ? 1 : 0, 'RING', ...ringTop, -60, -190, 50, '#fff1b0');
       if (t > T.vo1 + 2.2) big(g2, 'A RING SQUEEZES THE JAWS', '#ffffff', 1395, 60);
-      S.tag(g2, t > T.vo1 + 0.3 ? 1 : 0, 'CUT VIEW, DRAWN BIGGER', 120, 560, 0, 0, 44, '#c9d1db'); }
+      if (t > T.vo1 + 0.3) S.outlined(g2, 'CUT VIEW, DRAWN BIGGER', S.CX, 560, 44, '#c9d1db'); }
     const pushing = (t > T.fA - 0.4 && t < T.oB + 0.4) || (t > T.pA - 0.3 && t < T.qB + 0.2);
     const yA = yRow - 300; if (pushing) { arrowC(g2, 1, 90, yA, 330, yA, 30, '#ffffff'); S.tag(g2, 1, 'CLICK', 120, yA - 30, 0, -70, 50, '#ffffff'); }
-    if (s2) { const gapA = t < T.fB + 0.1 ? 1 : 0; bracket(g2, gapA, r + G.RING[0], G.STOP[0], G.RING[2] + 0.3, '#ffd21f', 'GAP', 0, -80);
+    if (s2) { const gapA = t < T.fB + 0.1 ? 1 : 0; bracket(g2, gapA, r + G.RING[0], G.STOP[0], G.RING[2] + 0.3, '#ffd21f', 'GAP', 0, -80); bracket(g2, 1, MARK0, MARK0 + Lt - G.LC0, -2.2, '#46c8ff', null);
       if (t > T.fA - 0.2) { vline(g2, 1, MARK0, '#46c8ff'); }
-      if (t > T.fB - 0.05) { S.tag(g2, 1, 'STOP', ...stopP, 60, -200, 50, '#ff5a3d'); bracket(g2, 1, MARK0, MARK0 + Lt - G.LC0, -2.2, '#46c8ff', 'SAME GAP', 0, 120); big(g2, 'THE RING HITS THE STOP', '#ffd21f', 1395, 62); } }
-    if (s3) { if (d > 0.15) { S.tag(g2, 1, 'JAWS OPEN', ...wp(c - 0.4, 2.0 + d, 0), -90, -200, 50, '#ffd21f'); }
-      S.tag(g2, t > T.vo3 + 0.5 ? 1 : 0, 'RING STAYS', ...wp(r + G.RING[0] / 2, -G.RING[2], 0), 60, 95, 48, '#fff1b0');
+      if (t > T.fB - 0.05) { S.tag(g2, 1, 'STOP', ...stopP, 60, -200, 54, '#ff9a1f'); bracket(g2, 1, MARK0, MARK0 + Lt - G.LC0, -2.2, '#46c8ff', 'SAME GAP AS THE RING', 0, 130); big(g2, 'THE RING HITS THE STOP', '#ffd21f', 1395, 62); } }
+    if (s3 && t < T.s3 + 1.6) { vline(g2, 1, MARK0, '#46c8ff'); bracket(g2, 1, MARK0, MARK0 + Lt - G.LC0, -2.2, '#46c8ff', 'SAME GAP AS THE RING', 0, 130); }
+    if (s3) { if (d > 0.15) { S.tag(g2, 1, 'JAWS OPEN', ...wp(c - 0.4, 2.0 + d, 0), 70, -200, 52, '#ffd21f'); }
+      S.tag(g2, t > T.s3 + 1.65 ? 1 : 0, 'RING STAYS', ...wp(r + G.RING[0] / 2, -G.RING[2], 0), 60, 95, 48, '#fff1b0');
       if (t > T.oB - 0.3) big(g2, 'THE LEAD IS LET GO', '#ffffff', 1395, 64); }
     if (s4 || s5) { vline(g2, 1, MARK0 + Lt - G.LC0, '#46ffd2'); }
     if (s4) { if (t > T.rA - 0.3 && t < T.vo4 + 3.2) { arrowC(g2, 1, 360, yA, 110, yA, 28, '#ff8a3d'); S.tag(g2, 1, 'SPRING', ...wp(-4.5, 2.6, 0), 40, -150, 50, '#ff8a3d'); }
@@ -186,7 +186,8 @@ function overlay(t) {
     K.TXT.step(g2, s3, 3, 'THE JAWS SPRING OPEN', 64);
     K.TXT.step(g2, s4, 4, 'A SPRING PULLS THEM BACK', 60);
     K.TXT.step(g2, s5, 5, 'THE RING SHUTS THEM', 64);
-    if (an) { if (t < T.qB + 0.3) bracket(g2, 1, r + G.RING[0], G.STOP[0], G.RING[2] + 0.3, '#ffd21f', 'GAP', 0, -80);
+    if (an) { if (t < T.pB) bracket(g2, 1, r + G.RING[0], G.STOP[0], G.RING[2] + 0.3, '#ffd21f', 'GAP', 0, -80); else S.tag(g2, 1, 'STOP', ...stopP, 60, -200, 54, '#ff9a1f');
+      if (t > T.pA) bracket(g2, 1, MARK0 + G.G, MARK0 + Lt - G.LC0, -2.2, '#46c8ff', t > T.pB ? 'SAME GAP' : null, 0, 110);
       const yy = 1295; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
       S.outlined(g2, 'THE STOP SETS', S.CX, yy - 10, 66, '#ffffff'); S.outlined(g2, 'HOW FAR IT GOES', S.CX, yy + 85, 70, '#ffd21f'); g2.restore(); }
   }

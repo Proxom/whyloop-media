@@ -60,5 +60,20 @@
   "https://en.wikipedia.org/wiki/Mechanical_pencil",
   "https://www.jwima.org/knowledge/types/mechanical-pencil/structure",
   "https://data.epo.org/publication-server/rest/v1.0/publication-dates/20011017/patents/EP1151874NWA1/document.html"
- ]
+ ],
+ "qualityAudit": {
+  "technical": "1080x1920 30fps H.264 High yuv420p, AAC 48 kHz, 29.37 s, no black first/last frame",
+  "mechanism": "kin.py PASS (see NEXT.md)",
+  "facts": "4 sources in first comment; no numeric feed claim",
+  "text": "pyspellchecker flags only names/handles/hashtags; hook 110 px, labels >= 44 px; safe zones checked",
+  "audio": "-15.1 LUFS, TP -3.0 dBTP, HP4k gap 19.6 dB; low tocks/thumps only",
+  "look": "6 stills + safe_0.5s checked; v3 check frames clean"
+ },
+ "visualScore": 5.0,
+ "clarity": "YES (first round)",
+ "status": "scheduled",
+ "mediaUrls": [
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p125/mechanical_pencil_reel.mp4"
+ ],
+ "cover": "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p125/mechanical_pencil_cover.jpg"
 }
