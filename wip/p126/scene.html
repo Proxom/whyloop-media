@@ -1,0 +1,180 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p126 fuel door push-push latch "PUSH IT SHUT. / PUSH IT OPEN?" (group V, track A). Built from kit/kit.js. Units mm.
+// Cut view: plunger slides along y (push = -y), heart track on its front face (z = 0), camera on +z.
+// Exterior: the same car body panel seen from the outside (camera above, the panel's outer face is +y).
+// kin.json rows: [t, p, x, door, shot, leg]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK;
+const st = K.makeKit({ fov: 30, bg: 0x15181d, envIntensity: 1.15, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  paint: phys({ color: 0xa3161f, metalness: 0.45, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.2 }),
+  paintIn: phys({ color: 0x2a2d33, metalness: 0.2, roughness: 0.6 }),
+  face: phys({ color: 0x24272d, metalness: 0, roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
+  floor: phys({ color: 0xc9ced6, metalness: 0, roughness: 0.55 }),
+  heart: phys({ color: 0xe0434b, metalness: 0, roughness: 0.38, clearcoat: 0.5 }),
+  steel: KM.steel, chrome: KM.chrome, alu: KM.alu,
+  housing: phys({ color: 0x5d6570, metalness: 0.6, roughness: 0.45, envMapIntensity: 0.9 }),
+  cut: KM.cut,
+  spring: phys({ color: 0x9aa1a9, metalness: 1, roughness: 0.35, envMapIntensity: 1.0 }),
+};
+const mesh = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+const box = (x0, x1, y0, y1, z0, z1, mat, parent, r = 0.4) => { const m = mesh(new K.RBox(x1 - x0, y1 - y0, z1 - z0, 2, Math.min(r, (x1 - x0) / 3, (y1 - y0) / 3, (z1 - z0) / 3)), mat, parent); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m; };
+// box cut by the plane z = z1: solid + section-red face on z1
+const cutBox = (x0, x1, y0, y1, z0, z1, mat, parent) => { const g = new THREE.Group(); parent.add(g); mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, g).position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const f = mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0), M.cut, g); f.position.set((x0 + x1) / 2, (y0 + y1) / 2, z1 + 0.02); return g; };
+const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+// ================= CUT VIEW =================
+const CUT = new THREE.Group(); scene.add(CUT);
+const PL = new THREE.Group(); CUT.add(PL);                       // plunger (moves with -p in y)
+box(-8, 8, -4, 26, -4.2, -1.2, M.floor, PL, 0.6);                // body: its front (z = -1.2) is the groove floor
+{ const plate = shapeOf([[-8, -4], [8, -4], [8, 26], [-8, 26]]); plate.holes.push(new THREE.Path(G.OUTER.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y))));
+  const g = new THREE.ExtrudeGeometry(plate, { depth: 1.2, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 2, curveSegments: 4 }); const m = mesh(g, M.face, PL); m.position.z = -1.35; }
+const HEART = mesh(new THREE.ExtrudeGeometry(shapeOf(G.ISLAND.slice(0, -1)), { depth: 1.2, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.12, bevelSegments: 2 }), M.heart, PL); HEART.position.z = -1.35;
+{ const tip = mesh(new THREE.CylinderGeometry(3, 3, 4, 40), M.face, PL); tip.position.set(0, 27.6, -2.7); const cap = mesh(new THREE.SphereGeometry(3, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.face, PL); cap.position.set(0, 29.6 - 0.0, -2.7); cap.scale.y = 0.15 / 1; }
+// pin on a sideways-sliding wire + fixed guide (right)
+const PIN = new THREE.Group(); CUT.add(PIN);
+mesh(new THREE.CylinderGeometry(G.PIN_R, G.PIN_R, 3.0, 28), M.chrome, PIN).rotation.x = Math.PI / 2;   // z -1.1 .. 1.9 (centered at 0.4)
+PIN.children[0].position.z = 0.4;
+{ const head = mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.6, 28), M.chrome, PIN); head.rotation.x = Math.PI / 2; head.position.z = 2.0; }
+const WIRE = mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 16), M.steel, CUT); WIRE.rotation.z = Math.PI / 2;
+const GUIDE = box(11.5, 16.5, -2.2, 2.2, -1.0, 3.6, M.housing, CUT, 0.5);
+// spring (fixed floor -> plunger bottom)
+const SPR = K.spring(M.spring, { R: 4.4, wire: 0.9, turns: 7, len: 26 }); SPR.position.set(0, -30, -2.7); CUT.add(SPR);
+// housing: back plate, floor, side walls (cut at the front)
+box(-15, 19, -34, 13, -8, -4.4, M.housing, CUT, 0.6);
+cutBox(-15, 19, -34, -30, -8, 2.5, M.housing, CUT);
+cutBox(-9.6, -8.3, -30, 12, -8, -0.6, M.housing, CUT);
+cutBox(8.3, 9.6, -30, 12, -8, -0.6, M.housing, CUT);
+// car body skin + door (cut at z = 4)
+const SKY = G.SHUT_Y, SKT = 2.5;
+cutBox(-70, G.HINGE_X - 0.7, SKY, SKY + SKT, -40, 4, M.paint, CUT);
+cutBox(14.7, 80, SKY, SKY + SKT, -40, 4, M.paint, CUT);
+const DOORG = new THREE.Group(); scene.add(DOORG); DOORG.position.set(G.HINGE_X, SKY, 0);
+const DOORC = new THREE.Group(); DOORG.add(DOORC); { const d = cutBox(0, 36, 0, SKT, -16, 4, M.paint, DOORC); }
+const DOORF = new THREE.Group(); DOORG.add(DOORF); box(0, 36, 0, SKT, -16, 16, M.paint, DOORF, 1.0);
+{ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = 'rgba(255,255,255,0.0)'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = 'rgba(235,225,225,0.55)'; g.fillStyle = 'rgba(235,225,225,0.55)'; g.lineWidth = 12; g.lineJoin = 'round';
+  g.strokeRect(70, 60, 80, 140); g.fillRect(84, 76, 52, 40); g.beginPath(); g.moveTo(150, 90); g.lineTo(182, 110); g.lineTo(182, 175); g.quadraticCurveTo(182, 192, 168, 192); g.stroke(); g.fillRect(60, 196, 100, 14);
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; const d = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }));
+  d.rotation.x = -Math.PI / 2; d.position.set(20, SKT + 0.05, 0); DOORF.add(d); }
+{ const hinge = mesh(new THREE.CylinderGeometry(1.2, 1.2, 30, 20), M.steel, DOORC); hinge.rotation.x = Math.PI / 2; hinge.position.set(0, -0.6, -12); }
+// backdrop for the cut view (dark gradient)
+{ const c = document.createElement('canvas'); c.width = 16; c.height = 512; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#0d1014'); gr.addColorStop(0.5, '#262b33'); gr.addColorStop(1, '#14171c'); g.fillStyle = gr; g.fillRect(0, 0, 16, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  var BD = new THREE.Mesh(new THREE.PlaneGeometry(1400, 900), new THREE.MeshBasicMaterial({ map: t })); BD.position.set(0, 0, -160); scene.add(BD); }
+// ================= EXTERIOR (outer skin with the door opening) =================
+const EXT = new THREE.Group(); scene.add(EXT);
+{ const sh = shapeOf([[-260, -260], [260, -260], [260, 260], [-260, 260]]);
+  const hp = new THREE.Path(); const x0 = G.HINGE_X - 0.7, x1 = 14.7, y0 = -16.7, y1 = 16.7, r = 1.6;
+  hp.moveTo(x0 + r, y0); hp.lineTo(x1 - r, y0); hp.quadraticCurveTo(x1, y0, x1, y0 + r); hp.lineTo(x1, y1 - r); hp.quadraticCurveTo(x1, y1, x1 - r, y1); hp.lineTo(x0 + r, y1); hp.quadraticCurveTo(x0, y1, x0, y1 - r); hp.lineTo(x0, y0 + r); hp.quadraticCurveTo(x0, y0, x0 + r, y0); sh.holes.push(hp);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: SKT, bevelEnabled: false, curveSegments: 6 }); g.rotateX(-Math.PI / 2); const m = mesh(g, M.paint, EXT); m.position.y = SKY;
+  const pocket = box(G.HINGE_X - 2, 16, SKY - 14, SKY - 0.2, -18, 18, M.paintIn, EXT, 1.0); }   // dark pocket behind the door (filler neck area)
+{ const cap = mesh(new THREE.CylinderGeometry(9, 9, 3, 40), phys({ color: 0x1b1c20, roughness: 0.6 }), EXT); cap.position.set(-4, SKY - 4, 0); }
+S.shadowAll(scene); BD.castShadow = BD.receiveShadow = false;
+const RIG = K.lightRig(scene, V(0, 0, 0), 60, { key: 2.3, rim: 1.4, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.45));
+// ================= kinematics =================
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[4] !== b[4] || a[5] !== b[5]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, p, x, door, shot] = k; const ext = shot !== 1;
+  EXT.visible = ext; DOORF.visible = ext; for (const o of [CUT, BD, DOORC]) o.visible = !ext;
+  PL.position.y = -p; PIN.position.x = x; DOORG.rotation.z = door;
+  WIRE.position.set((x + 14) / 2, 0, 1.6); WIRE.scale.y = 14 - x;
+  SPR.setLength(26 - p);
+  K.glow(HEART, (t > T.s2 + 0.3 && t < T.s3) || (t > T.s4 + 2.2 && t < T.s5 + 0.2) || (t > T.ans && t < T.back) ? 0.45 : 0, 0xff6a70);
+  K.glow(PIN, (t > T.s2 + 1.6 && t < T.s3 + 0.5) ? 0.7 : 0, 0x46c8ff);
+  K.glow(SPR, (t > T.s1 + 1.4 && t < T.s2) || (t > T.bA - 0.2 && t < T.bB) || (t > T.dA - 0.2 && t < T.dB + 0.2) ? 0.6 : 0, 0xff8a3d);
+  K.glow(PL, (t > T.s1 + 0.2 && t < T.s1 + 1.4) ? 0.35 : 0, 0xfff1b0);
+  K.shoot(st, ext ? CAME : CAMC, t);
+}
+// ================= camera: [t, tx, ty, tz, dist, elev, azim] =================
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const CAME = [ck(0, -4, SKY + 2, 230, 56, 18, -6), ck(T.cutIn, -4, SKY + 2, 214, 58, 14, -6), ck(T.back, -4, SKY + 2, 214, 58, 14, -6), ck(LOOP, -4, SKY + 2, 230, 56, 18, -6)];
+const CAMC = [ck(0, -1, -3, 160, 10, 8), ck(T.s1, -1, -3, 160, 10, 8), ck(T.s2 - 0.01, -1, -3, 150, 10, 6), ck(T.s2 + 0.9, 0.5, 2, 82, 6, 2),
+  ck(T.s3, 0.5, 1, 80, 6, 0), ck(T.s6 + 0.6, 0.5, 1, 80, 6, 0), ck(T.dB + 0.3, -1, -2, 130, 8, 4), ck(T.ans, -1, -2, 130, 8, 4), ck(T.ans + 0.5, 0.5, -5, 92, 6, 0), ck(LOOP, 0.5, -5, 92, 6, 0)];
+// ================= overlay =================
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+// trail of the pin along the track (track coords -> world with the plunger offset)
+function trail(g2, a, legs, p, color, upto = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  const pts = []; for (const L of legs) { const P = G.LEGS[L]; for (const q of P) pts.push(q); }
+  let use = pts; if (upto) { use = []; for (const q of pts) { use.push(q); } }
+  for (const [c, w] of [['rgba(0,0,0,0.8)', 13], [color, 6]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.setLineDash(w > 10 ? [] : [14, 10]); g2.beginPath();
+    use.forEach((q, i) => { const s = wp(q[0], q[1] - p, 0.3); i ? g2.lineTo(...s) : g2.moveTo(...s); }); g2.stroke(); } g2.restore(); }
+// partial trail: the leg the pin is on, from its start to the pin
+function trailTo(g2, a, leg, p, x, color) { if (a <= 0) return; const P = G.LEGS[leg]; const up = P[P.length - 1][1] > P[0][1]; const pts = [P[0]];
+  for (const q of P.slice(1)) { if (up ? q[1] < p : q[1] > p) pts.push(q); else break; } pts.push([x, p]);
+  g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  for (const [c, w] of [['rgba(0,0,0,0.8)', 14], [color, 7]]) { g2.strokeStyle = c; g2.lineWidth = w; g2.beginPath(); pts.forEach((q, i) => { const s = wp(q[0], q[1] - p, 0.3); i ? g2.lineTo(...s) : g2.moveTo(...s); }); g2.stroke(); } g2.restore(); }
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function pushMark(g2, a, px, py, label = 'PUSH') { if (a <= 0) return; g2.save(); g2.globalAlpha = a; for (const [r, w] of [[70, 9], [46, 7]]) { g2.strokeStyle = 'rgba(0,0,0,0.7)'; g2.lineWidth = w + 6; g2.beginPath(); g2.arc(px, py, r, 0, 7); g2.stroke(); g2.strokeStyle = '#ffffff'; g2.lineWidth = w; g2.stroke(); }
+  g2.fillStyle = '#ffffff'; g2.beginPath(); g2.arc(px, py, 18, 0, 7); g2.fill(); g2.restore(); S.outlined(g2, label, px, py - 110, 60, '#ffffff'); }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, p, x, door, shot, leg] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.s5, T.s6, T.ans, T.back]) K.TXT.flash(g2, 0.05 * Math.max(0, 1 - Math.abs(t - c) / 0.09));
+  if (shot !== 1) {
+    const dc = wp(-4, SKY + SKT, 0);
+    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'PUSH IT SHUT.', 'PUSH IT OPEN?', 104);
+      const pushing = (t > H.o1 - 0.12 && t < (H.o1 + H.o2) / 2) || (t > H.s1 - 0.12 && t < H.s1 + 0.45) || (t > H.p1 - 0.12 && t < (H.p1 + H.p2) / 2);
+      pushMark(g2, pushing ? 1 : 0, dc[0] + 40, dc[1] + 40);
+      if (t > H.s2 - 0.1 && t < H.p1 - 0.1) big(g2, 'STAYS SHUT', '#ffffff', 1395, 70);
+      if ((t > H.o2 - 0.1 && t < H.s1 - 0.1) || t > H.p2 - 0.1) big(g2, 'POPS OPEN', '#ffd21f', 1395, 70);
+      if (t > 0.9) S.tag(g2, 1, 'FUEL DOOR', ...wp(12, SKY + SKT + 6, -14), 60, 230, 50, '#ffd21f'); }
+    else { const pushing = t > T.kA - 0.12 && t < T.kA + 0.42; pushMark(g2, pushing ? 1 : 0, dc[0] + 40, dc[1] + 40); if (t > T.kB - 0.1 && t < LOOP - 1.25) big(g2, 'STAYS SHUT', '#ffffff', 1395, 70); }
+  } else {
+    const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.s5), s5 = hard(t, T.s5, T.s6), s6 = hard(t, T.s6, T.ans), an = hard(t, T.ans, T.back);
+    const pinP = wp(x, 0, 2.3), notch = wp(0, G.P_LATCH - p, 0.3);
+    const pushing = (t > T.aA - 0.3 && t < T.aB) || (t > T.cA - 0.3 && t < T.cB) || (t > T.rA - 0.2 && t < T.rA + 0.8) || (t > T.rA + 1.3 && t < T.rA + 1.95);
+    const releasing = (t > T.bA - 0.1 && t < T.bB) || (t > T.dA - 0.1 && t < T.dB);
+    const dtop = wp(-1, SKY + SKT + 8 + Math.max(0, Math.sin(door)) * 22, 0);
+    if (pushing) { arrowC(g2, 1, dtop[0], dtop[1] - 200, dtop[0], dtop[1] - 20, 30, '#ffffff'); S.outlined(g2, 'PUSH', dtop[0] + 140, dtop[1] - 120, 56, '#ffffff'); }
+    if (releasing) { const sp = wp(13, -18 - p / 2, 0); arrowC(g2, 1, sp[0] + 40, sp[1] + 170, sp[0] + 40, sp[1] - 60, 26, '#ff8a3d'); S.outlined(g2, 'SPRING', sp[0] + 20, sp[1] + 230, 50, '#ff8a3d'); }
+    if (s1) { S.tag(g2, t > T.s1 + 0.3 ? 1 : 0, 'PLUNGER', ...wp(-6, 10 - p, 0), -130, 150, 52, '#fff1b0'); S.tag(g2, t > T.s1 + 0.2 ? 1 : 0, 'DOOR', ...wp(8, SKY + SKT + 6 * Math.sin(door) + 1, 4), 90, -130, 52, '#ffd21f');
+      S.tag(g2, t > T.s1 + 1.4 ? 1 : 0, 'SPRING', ...wp(-4.5, -22, 0), -90, 120, 52, '#ff8a3d');
+      if (t > T.s1 + 0.3) S.outlined(g2, 'CUT VIEW, DRAWN BIGGER', S.CX, 560, 44, '#c9d1db'); if (t > T.s1 + 1.6) big(g2, 'THE SPRING PUSHES IT OUT', '#ffffff', 1395, 60); }
+    if (s2) { if (t > T.s2 + 0.3) S.tag(g2, 1, 'HEART', ...wp(1.6, 7.5 - p, 0.3), 170, -60, 54, '#ff6a70');
+      if (t > T.s2 + 1.6) { S.tag(g2, 1, 'PIN (FIXED)', ...pinP, 150, 230, 50, '#46c8ff'); big(g2, 'THE PIN RIDES IN THE TRACK', '#ffffff', 1395, 58); } }
+    if (s3) { if (t > T.aA - 0.2) trailTo(g2, 1, 'A', p, x, '#46c8ff'); if (t > T.aB - 0.2) big(g2, 'UP THE LEFT SIDE', '#46c8ff', 1395, 66); }
+    if (s4) { trail(g2, 0.6, ['A'], p, '#46c8ff'); if (t > T.bA - 0.1) trailTo(g2, 1, 'B', p, x, '#ffd21f');
+      if (t > T.bB - 0.1) { S.tag(g2, 1, 'NOTCH', ...notch, -190, -40, 54, '#ffd21f'); big(g2, 'DOOR STAYS SHUT', '#ffd21f', 1395, 70); } }
+    if (s5) { S.tag(g2, t < T.cA ? 1 : 0, 'NOTCH', ...notch, -190, -40, 54, '#ffd21f'); if (t > T.cA - 0.1) trailTo(g2, 1, 'C', p, x, '#46c8ff');
+      if (t > T.cA + 0.5) { const w = wp(0.4, 11.6 - p, 0.3); S.tag(g2, 1, 'SLANTED WALL', w[0], w[1], -200, -150, 50, '#ffffff'); }
+      if (t > T.cB - 0.2) big(g2, 'STEERED TO THE RIGHT', '#46c8ff', 1395, 64); }
+    if (s6) { trail(g2, 0.55, ['C'], p, '#46c8ff'); if (t > T.dA - 0.1) trailTo(g2, 1, 'D', p, x, '#46ffd2');
+      if (t < T.dA) big(g2, 'NOTHING HOLDS IT', '#ffffff', 1395, 66); else big(g2, 'DOOR POPS OPEN', '#46ffd2', 1395, 70); }
+    if (an) { trail(g2, 0.9, ['A', 'B', 'C', 'D'], p, '#ffd21f'); const yy = 1300; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.82)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'TWO PUSHES,', S.CX, yy - 10, 66, '#ffffff'); S.outlined(g2, 'ONE WAY ROUND', S.CX, yy + 85, 72, '#ffd21f'); g2.restore(); }
+    K.TXT.step(g2, s1, 1, 'A PLUNGER + A SPRING', 64);
+    K.TXT.step(g2, s2, 2, 'A HEART-SHAPED TRACK', 64);
+    K.TXT.step(g2, s3, 3, 'PUSH: THE PIN GOES UP', 62);
+    K.TXT.step(g2, s4, 4, 'LET GO: INTO THE NOTCH', 62);
+    K.TXT.step(g2, s5, 5, 'PUSH AGAIN: OUT OF IT', 62);
+    K.TXT.step(g2, s6, 6, 'LET GO: ALL THE WAY OUT', 60);
+  }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
