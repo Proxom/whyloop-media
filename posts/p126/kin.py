@@ -126,7 +126,8 @@ print('island area %.1f mm2, pin-island min dist %.2f (>= %.2f), notch holds: do
 print('door angle rest %.1f deg, latched %.1f, overtravel %.1f' % tuple(math.degrees(door_angle(p)) for p in (0, P_LATCH, P_OVER)))
 print('LOOP', LOOP, 'T', {k: round(v, 2) for k, v in T.items()})
 print('KIN', 'PASS' if not fails else 'FAIL %d %s' % (len(fails), fails[:4]))
+ISL_R = island.buffer(-0.35, join_style=2).buffer(0.35, join_style=1, quad_segs=6)
 def poly_pts(g): return [[round(a, 3), round(b, 3)] for a, b in g.exterior.coords]
 G = dict(LOOP=LOOP, T=T, HOOK=H, VO_AT=VO_AT, FPS_K=FPS, PIN_R=PIN_R, W=W, LEGS=LEGS, P_LATCH=P_LATCH, P_OVER=P_OVER, HINGE_X=HINGE_X, DOOR_TOP=DOOR_TOP, SHUT_Y=SHUT_Y,
-         ISLAND=poly_pts(island), OUTER=poly_pts(outer.simplify(0.01)), CENTER=[list(p) for p in center.coords])
+         ISLAND=poly_pts(ISL_R), OUTER=poly_pts(outer.simplify(0.01)), CENTER=[list(p) for p in center.coords])
 json.dump(G, open('geom.json', 'w'), indent=1); json.dump(rows, open('kin.json', 'w'))

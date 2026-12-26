@@ -5,7 +5,7 @@ TTS = sys.argv[1]; OUT = sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 LINES = [
  "Push the fuel door: it stays shut. Push again: it pops open. How?",
  "Behind the door is a plunger. A spring pushes it out.",
- "On its side is a heart-shaped track, and a fixed pin rides in it.",
+ "On its side is a heart-shaped track. A pin on a sliding wire rides in it.",
  "Push the door in, and the pin slides up the left side, past the heart.",
  "Let go. The spring pushes back, and the pin drops into the notch. The door stays shut.",
  "Push again. The pin leaves the notch, and a slanted wall steers it to the right.",
