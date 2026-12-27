@@ -75,16 +75,14 @@ def state(t):                         # -> m, squeeze, shot
             return 0.0, 0, 1
         if t < T['qA']: return insert(T['pB'], T['qA'] - 0.3, 0.0, M_REST, t), 0, 1
         if t < T['qB']: return M_REST, SQ * ease((t - T['qA']) / (T['qB'] - T['qA'])), 1
-        if t < T['qC']: return insert(T['qB'], T['qC'], M_REST, M_OPEN, t), SQ, 1
-        if t < T['qD']: return M_OPEN, SQ * (1 - ease((t - T['qC']) / (T['qD'] - T['qC']))), 1
+        if t < T['qD']: m = insert(T['qB'], T['qC'], M_REST, M_OPEN, min(t, T['qC'])); return m, SQ * min(1, max(0, (m + 20.6) / 1.1)), 1
         if t < T['rA']: return M_OPEN, 0, 1
         if t < T['rB']: m, _ = snap_in(T['rA'], T['rB'], t); return m, 0, 1
         if t < T['rC']: return insert(T['rB'], T['rC'], M_REST, 0.0, t), 0, 1
         return 0.0, 0, 1
     if t < T['kA']: return M_REST, 0, 2
     if t < T['kB']: return M_REST, SQ * ease((t - T['kA']) / (T['kB'] - T['kA'])), 2
-    if t < T['kC']: return insert(T['kB'], T['kC'], M_REST, M_OPEN, t), SQ, 2
-    if t < T['kC'] + 0.3: return M_OPEN, SQ * (1 - ease((t - T['kC']) / 0.3)), 2
+    if t < T['kC']: m = insert(T['kB'], T['kC'], M_REST, M_OPEN, t); return m, SQ * min(1, max(0, (m + 20.6) / 1.1)), 2
     return M_OPEN, 0, 2
 rows = []; N = int(round(LOOP * FPS)); fails = []
 for i in range(N + 1):

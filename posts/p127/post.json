@@ -13,7 +13,7 @@
  "tests": "none (E after p126 V; rotation max 3 in a row kept)",
  "caption": "Why Won't a Backpack Buckle Pull Apart? 🎒\nGuess: a magnet, a spring, or the shape? 👇\nSend this to someone who clips one every day\nFollow @whyloop.hq for a new machine every day\n#buckle #backpack #howitworks #engineering #mechanism",
  "firstComment": "Answer: the shape 🎒\n\nA side-release buckle (the plastic clip on backpacks, bags and pet collars) has two halves:\n\n1. The plug has two springy arms, with a guide bar between them. Each arm ends in a hook.\n2. Going in: the front of each hook is a slope. The edge of the socket slides along the slope and bends the arm in, so the hook can get past.\n3. Past the edge, the arm springs back out into a window in the side of the socket. That's the click.\n4. Pulling: the back of each hook is flat, straight across the pull. So pulling only presses that flat back harder against the edge of the window. There is no slope to turn the pull into a sideways push, so nothing bends the arms in, and the buckle holds.\n5. To open it, you squeeze both hooks in with your fingers. Now they clear the edge, and the plug slides out.\n\nA slope to get in, a flat back to stay in.\n\n(Simplified 3D view with the top removed, slowed down and drawn bigger: in a real buckle the arms bend only about a millimeter. Designs differ between buckles.)\n\nSources:\nUS 6226844 B1, Quick release buckles (a typical side release buckle: the spring arms expand into release openings, a shoulder on each arm engages the edge of the opening; pressing the spring arms together lets the halves separate): https://patents.justia.com/patent/6226844\nKapyCAD Academy, 3D printed buckles and strap adjusters (the hook's retaining face sits at 90 degrees to the pull, so the strap tension never pushes it toward release; going in, sloped ramps bend the arms and each hook springs into its window; squeezing opens it): https://kapycad.com/en/academy/joints/buckles-and-straps\nCrafti, Side-release webbing buckle (male prongs flex inward as they enter the receiver, then spring out behind shoulders in the side windows; released by pinching both prongs): https://crafti.com/connection-types/side-release-webbing-buckle",
- "altText": "3D animation of a black plastic side-release buckle with a gray plug on a black strap, lying on blue backpack fabric, with a voiceover. The plug clicks into the socket and a PULL arrow tugs the strap, but it won't come out, under the question It clicks in, why not out? Then the top of the socket is removed, drawn bigger: 1, the plug has two springy arms, glowing blue, each ending in a hook. 2, as it goes in, the orange slope on the front of each hook slides along the edge of the socket and an orange arrow shows the edge pushing the arm in; the arms bend. 3, past the edge the arms spring back out into the side windows: click. 4, a PULL arrow pulls the plug; the flat back of each hook, marked green, presses against the edge, a green arrow pushes straight back, and a dashed line shows the arm stays put: no sideways push, no bend. 5, arrows squeeze both hooks in and the plug slides out. The payoff card reads A slope to get in, a flat back to stay in while it clicks in again; the outside view returns, the buckle is squeezed open with a follow line and the video loops.",
+ "altText": "3D animation of a black plastic side-release buckle with a gray plug on a black strap, lying on blue backpack fabric, with a voiceover. The plug clicks into the socket and a PULL arrow tugs the strap, but it won't come out, under the question It clicks in, why not out? Then the top of the socket is removed, drawn bigger: 1, the plug has two springy arms, glowing blue, each ending in a hook. 2, as it goes in, the orange slope on the front of each hook slides along the red-labeled edge of the socket and an orange arrow shows the edge pushing the arm in; the arms bend. 3, past the edge the arms spring back out into the side windows: click. 4, a PULL arrow pulls the plug; the flat back of each hook, marked green, presses against the edge, a green arrow marked edge pushes back points straight back, and a dashed line shows the arm stays put: no sideways push, no bend. 5, arrows squeeze both hooks in, a PULL arrow draws the plug out, and the arms spring straight again. The payoff card reads A slope to get in, a flat back to stay in while it clicks in again; the outside view returns, the buckle is squeezed open with a follow line and the video loops.",
  "onScreen": [
   "INSIDE IT",
   "IT CLICKS IN.",
@@ -22,7 +22,9 @@
   "PULL",
   "WON'T COME OUT",
   "SIDE-RELEASE BUCKLE",
-  "TOP REMOVED, DRAWN BIGGER",
+  "TOP REMOVED, SIMPLIFIED",
+  "EDGE",
+  "EDGE PUSHES BACK",
   "SPRINGY ARM",
   "HOOK",
   "SLOPE",
@@ -56,5 +58,12 @@
   "https://patents.justia.com/patent/6226844",
   "https://kapycad.com/en/academy/joints/buckles-and-straps",
   "https://crafti.com/connection-types/side-release-webbing-buckle"
+ ],
+ "qualityAudit": "HARD GATE PASS (final v2): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 33.41 s, -15.1 LUFS, TP -2.8 dBTP, HP4k gap 20.1 dB, first/last luma 79.0/75.6, KIN PASS (hook never inside a wall over the whole loop, bend solved by bisection; slope 33.7 deg -> bend grows 0-4 mm over 6 mm of travel; flat back: 4.0 mm needed at once to pull out; squeeze 4.6 clears the 4.0 lip; arm never hits the guide bar; stop at m=1.5), safe zones checked, spelling flags only names/handles/hashtags, sources 3 (US 6226844, KapyCAD buckles, Crafti side-release buckle).",
+ "visualScore": "4.8 (5/5/5/4/5/5) fresh reviewer v1; clarity YES first round (2-sentence explanation correct, 14yo YES). ONE fix pass, no re-score: EDGE label (steps 2-4) + 'EDGE PUSHES BACK' arrow label, arms glow blue for the whole cut view, pull shot widened (both hooks), squeeze arrows ride the hook tips and fade once out, arms straighten as soon as the hooks leave, PULL arrow on the slide-out (cut + exterior), 'TOP REMOVED, SIMPLIFIED'.",
+ "status": "ready",
+ "mediaUrls": [
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p127/buckle_reel.mp4",
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p127/cover.jpg"
  ]
 }

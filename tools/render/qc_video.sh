@@ -4,7 +4,7 @@
 set -e; F=$1; O=$2; mkdir -p "$O"
 ffprobe -v error -show_entries stream=codec_name,profile,width,height,r_frame_rate,pix_fmt,sample_rate,channels -show_entries format=duration -of compact "$F"
 D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$F")
-for p in 0 20 40 60 80 100; do T=$(python3 -c "print(max(0,min($D-0.04,$D*$p/100)))"); ffmpeg -loglevel error -y -ss $T -i "$F" -frames:v 1 "$O/still_$p.png"; done
+for p in 0 20 40 60 80 100; do T=$(python3 -c "print(max(0,min($D-0.12,$D*$p/100)))"); ffmpeg -loglevel error -y -ss $T -i "$F" -frames:v 1 "$O/still_$p.png"; done
 ffmpeg -loglevel error -y -ss 0.5 -i "$F" -frames:v 1 -vf "drawbox=x=0:y=0:w=1080:h=320:color=magenta@0.35:t=fill,drawbox=x=0:y=1440:w=1080:h=480:color=magenta@0.35:t=fill,drawbox=x=930:y=0:w=150:h=1920:color=magenta@0.35:t=fill,drawbox=x=0:y=0:w=60:h=1920:color=magenta@0.35:t=fill" "$O/safe_0.5s.png"
 for p in 0 100; do python3 - "$O/still_$p.png" <<'PY'
 import sys, struct, zlib, subprocess

@@ -23,7 +23,7 @@ const KM = K.materials();
 function weaveTex(c1, c2, n = 64, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, px, px);
   const s = px / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = ((i + j) % 2) ? c2 : c1; g.fillRect(i * s, j * s + ((i % 2) ? s * 0.15 : 0), s * 0.92, s * 0.8); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
-const fabT = weaveTex('#1d3f63', '#24496f', 96); fabT.repeat.set(10, 10);
+const fabT = weaveTex('#1d3f63', '#21446b', 96); fabT.repeat.set(10, 10);
 const webT = weaveTex('#1b1c1f', '#2a2c31', 40, 256); webT.repeat.set(1, 8);
 const webT2 = webT.clone(); webT2.repeat.set(1, 8); webT2.needsUpdate = true;
 const M = {
@@ -100,14 +100,14 @@ function setScene(t) {
   MALE.position.y = m; bend(d);
   const topA = cut ? Math.max(0, 1 - (t - T.cutIn) / 0.6) : 1;
   M.top.opacity = topA; TOP.visible = topA > 0.01; M.top.depthWrite = topA > 0.98; CAPS.visible = cut && topA < 0.6;
-  for (const a of ARMS) K.glow(a, (t > T.s1 + 0.4 && t < T.s2) || (t > T.s2 + 0.3 && t < T.s3 + 1.2) ? 0.55 : (t > T.s5 + 0.5 && t < T.ans) ? 0.4 : 0, 0x46c8ff);
+  for (const a of ARMS) K.glow(a, cut && t > T.s1 + 0.4 ? 0.55 : 0, 0x46c8ff);
   K.shoot(st, shot === 1 ? CAMC : CAME, t);
 }
 // ================= camera: [t, tx, ty, tz, dist, elev, azim] =================
 const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
 const CAME = [ck(0, 0, 17, 262, -12, 6), ck(T.cutIn, 0, 20, 250, -10, 4), ck(T.back, 0, 20, 250, -10, 4), ck(LOOP, 0, 17, 262, -12, 6)];
 const CAMC = [ck(0, 0, 6, 250, -6, 0), ck(T.s2 - 0.3, 0, 6, 250, -6, 0), ck(T.s2 + 0.3, 0, 8, 236, -4, 0), ck(T.s3 + 2.0, 0, 8, 236, -4, 0),
-  ck(T.s4 + 0.6, 7, 7, 158, -3, 0), ck(T.s5, 7, 7, 158, -3, 0), ck(T.s5 + 0.6, 0, 6, 236, -6, 0), ck(T.ans + 0.3, 0, 6, 236, -6, 0), ck(T.ans + 0.9, 0, 4, 250, -4, 0), ck(LOOP, 0, 4, 250, -4, 0)];
+  ck(T.s4 + 0.6, 0, 3, 205, -3, 0), ck(T.s5, 0, 3, 205, -3, 0), ck(T.s5 + 0.6, 0, 6, 236, -6, 0), ck(T.ans + 0.3, 0, 6, 236, -6, 0), ck(T.ans + 0.9, 0, 4, 250, -4, 0), ck(LOOP, 0, 4, 250, -4, 0)];
 // ================= overlay =================
 const wp = (x, y, z = ZW) => K.screenOf(st, null, x, y, z);
 function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
@@ -130,10 +130,11 @@ function overlay(t) {
       if (tugging) { arrowC(g2, 1, strapP[0], strapP[1] - 60, strapP[0], strapP[1] + 150, 34, '#ffffff'); S.outlined(g2, 'PULL', strapP[0] + 150, strapP[1] + 70, 60, '#ffffff'); }
       if (t > H.p2 - 0.1) big(g2, "WON'T COME OUT", '#ffd21f', 1395, 72);
       if (t > 0.9) { const tb = wp(XO, 9.5 + m, ZT); S.tag(g2, 1, 'SIDE-RELEASE BUCKLE', tb[0], tb[1], -30, -150, 48, '#ffd21f'); } }
-    else { const sqz = t > T.kA - 0.1 && t < T.kC; if (sqz) { const L = wp(-XO, 9.5 + m, ZT), R = wp(XO, 9.5 + m, ZT); arrowC(g2, 1, L[0] - 150, L[1], L[0] - 8, L[1], 30, '#ffffff'); arrowC(g2, 1, R[0] + 120, R[1], R[0] + 8, R[1], 30, '#ffffff'); S.outlined(g2, 'SQUEEZE', S.CX, L[1] - 110, 60, '#ffffff'); } }
+    else { const sqz = t > T.kA - 0.1 && sq > 0.3; if (t > T.kB - 0.05 && m > G.M_OPEN + 0.5) { arrowC(g2, 1, 112, 1010, 112, 1250, 28, '#ffffff'); S.outlined(g2, 'PULL', 116, 1316, 48, '#ffffff'); }
+      if (sqz) { const L = wp(-XO + d, 9.5 + m, ZT), R = wp(XO - d, 9.5 + m, ZT); arrowC(g2, 1, L[0] - 150, L[1], L[0] - 8, L[1], 30, '#ffffff'); arrowC(g2, 1, R[0] + 120, R[1], R[0] + 8, R[1], 30, '#ffffff'); S.outlined(g2, 'SQUEEZE', S.CX, L[1] - 110, 60, '#ffffff'); } }
   } else {
     const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.s5), s5 = hard(t, T.s5, T.ans), an = hard(t, T.ans, T.back);
-    if (s1) { if (t > T.s1 + 0.3) S.outlined(g2, 'TOP REMOVED, DRAWN BIGGER', S.CX, 560, 44, '#c9d1db');
+    if (s1) { if (t > T.s1 + 0.3) S.outlined(g2, 'TOP REMOVED, SIMPLIFIED', S.CX, 560, 44, '#c9d1db');
       if (t > T.s1 + 0.6) { const a = wp(G.ARM_IN + 0.5, 2 + m, 4.7); S.tag(g2, 1, 'SPRINGY ARM', a[0], a[1], 60, 170, 52, '#46c8ff'); const b = wp(-G.ARM_IN - 0.5, 2 + m, 4.7); S.tag(g2, 1, 'SPRINGY ARM', b[0], b[1], -60, 170, 52, '#46c8ff'); }
       if (t > T.s1 + 1.7) { const h = wp(XO - 1, 13 + m, 4.7); S.tag(g2, 1, 'HOOK', h[0], h[1], 60, -110, 54, '#ffd21f'); const h2 = wp(-XO + 1, 13 + m, 4.7); S.tag(g2, 1, 'HOOK', h2[0], h2[1], -60, -110, 54, '#ffd21f'); } }
     if (s2) { const on = m > -18.6;
@@ -141,20 +142,24 @@ function overlay(t) {
       if (t > T.s2 + 0.3) { const sp = slopeP(1, m, d); S.tag(g2, 1, 'SLOPE', (sp[0][0] + sp[1][0]) / 2, (sp[0][1] + sp[1][1]) / 2, 120, -120, 54, '#ff8a3d'); }
       const contact = m > -18 && m < -12;
       if (contact) { for (const s of [1, -1]) { const c = wp(s * XI, 0, 4.7); const nx = -7.5 * s, ny = -5, L = Math.hypot(nx, ny); arrowC(g2, 1, c[0] - s * 10, c[1] + 4, c[0] + nx / L * 150 * 1 - s * 10, c[1] - ny / L * 150, 22, '#ff8a3d'); } }
+      if (t > T.iA + 0.7) { const e = wp(XO - 1.5, 3.5, ZW); S.tag(g2, 1, 'EDGE', e[0], e[1], 70, 110, 54, '#ff5a4e'); }
       if (t > T.iA + 1.0) big(g2, 'THE SLOPE BENDS THE ARM IN', '#ff8a3d', 1395, 58);
       if (d > 0.3) { const a = wp(G.ARM_OUT + 0.6 - d * fB(3), 3 + m, 4.7); const r = wp(G.ARM_OUT + 0.6, 3 + m, 4.7); line(g2, 0.9, [wp(G.ARM_OUT, G.BASE_TOP + m, 4.7), wp(G.ARM_OUT, G.SH_Y + m, 4.7)], '#ffffff', 4, [10, 10]); } }
     if (s3) { const after = t > T.jA + 1.35 * 0.55; line(g2, 1, [wp(XI, G.WIN[0], ZW), wp(XO, G.WIN[0], ZW)], '#ffffff', 7);
       if (t > T.jA + 0.2) { const w = wp(XO + 1, 15, ZW); S.tag(g2, 1, 'WINDOW', w[0], w[1], -40, -120, 52, '#ffffff'); }
+      { const e = wp(XO - 1.5, 3.5, ZW); S.tag(g2, 1, 'EDGE', e[0], e[1], 70, 110, 54, '#ff5a4e'); }
       if (m >= 0 && t > T.jA) big(g2, 'CLICK: IT SPRINGS OUT', '#46c8ff', 1395, 64); }
     if (s4) { const pulling = t > T.pA - 0.1 && t < T.pB;
       line(g2, 1, backP(1, m, d), '#46ffd2', 11); line(g2, 1, backP(-1, m, d), '#46ffd2', 11);
       if (t > T.s4 + 0.6) { const b = backP(1, m, d); S.tag(g2, 1, 'FLAT BACK', (b[0][0] + b[1][0]) / 2, b[0][1], -300, -170, 54, '#46ffd2'); }
       if (pulling) { arrowC(g2, 1, 170, 980, 170, 1240, 32, '#ffffff'); S.outlined(g2, 'PULL', 170, 1310, 56, '#ffffff');
-        if (m < 0.05) { const c = wp(XI + 2.2, G.SH_Y, 4.7); arrowC(g2, 1, c[0], c[1] + 30, c[0], c[1] - 170, 24, '#46ffd2'); } }
+        if (m < 0.05) { const c = wp(XI + 2.2, G.SH_Y, 4.7); arrowC(g2, 1, c[0], c[1] + 30, c[0], c[1] - 150, 24, '#46ffd2'); S.outlined(g2, 'EDGE PUSHES BACK', Math.min(c[0], 760), c[1] - 175, 46, '#46ffd2'); } }
+      { const e = wp(XO - 1.5, 3.5, ZW); S.tag(g2, 1, 'EDGE', e[0], e[1], 70, 110, 52, '#ff5a4e'); }
       line(g2, 0.95, [wp(G.ARM_OUT, G.BASE_TOP + m, 5.0), wp(G.ARM_OUT, G.SH_Y + m, 5.0)], '#ffffff', 4, [12, 10]);
       if (t > T.pA + 1.2) { const a = wp(G.ARM_OUT, 1 + m, 5); S.tag(g2, 1, 'ARM STAYS PUT', a[0], a[1], -70, 120, 50, '#ffffff'); }
       if (t > T.pA + 0.4) big(g2, 'NO SIDEWAYS PUSH = NO BEND', '#46ffd2', 1395, 58); }
-    if (s5) { const sqz = t > T.qA - 0.1 && t < T.qD; if (sqz) { const L = wp(-XO, 9.5 + Math.max(m, -3), ZW), R = wp(XO, 9.5 + Math.max(m, -3), ZW);
+    if (s5) { const sqz = t > T.qA - 0.1 && sq > 0.3; if (t > T.qB - 0.05 && m > G.M_OPEN + 0.5) { arrowC(g2, 1, 112, 1010, 112, 1250, 28, '#ffffff'); S.outlined(g2, 'PULL', 116, 1316, 48, '#ffffff'); }
+      if (sqz) { const L = wp(-XO + d, 9.5 + m, ZW), R = wp(XO - d, 9.5 + m, ZW);
         arrowC(g2, 1, L[0] - 140, L[1], L[0] - 6, L[1], 28, '#ffffff'); arrowC(g2, 1, R[0] + 116, R[1], R[0] + 6, R[1], 28, '#ffffff'); S.outlined(g2, 'SQUEEZE', S.CX, Math.min(L[1], R[1]) - 140, 58, '#ffffff'); }
       if (t > T.qB) big(g2, 'HOOKS SLIP PAST THE EDGE', '#46c8ff', 1395, 60); }
     if (an) { line(g2, 1, slopeP(1, m, d), '#ff8a3d', 10); line(g2, 1, slopeP(-1, m, d), '#ff8a3d', 10); line(g2, 1, backP(1, m, d), '#46ffd2', 11); line(g2, 1, backP(-1, m, d), '#46ffd2', 11);
