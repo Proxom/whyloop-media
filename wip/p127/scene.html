@@ -1,0 +1,175 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p127 side-release buckle "IT CLICKS IN. / WHY NOT OUT?" (group E, track A). Built from kit/kit.js. Units mm.
+// The buckle lies flat on backpack fabric in the xy plane, camera on +z. Housing fixed (mouth at y = 0, open toward -y); male slides along y (in = +y) by m.
+// kin.json rows: [t, m, delta, shot, squeeze]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK;
+const st = K.makeKit({ fov: 30, bg: 0x14171c, envIntensity: 1.1, near: 2, far: 9000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+function weaveTex(c1, c2, n = 64, px = 512) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.fillStyle = c1; g.fillRect(0, 0, px, px);
+  const s = px / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = ((i + j) % 2) ? c2 : c1; g.fillRect(i * s, j * s + ((i % 2) ? s * 0.15 : 0), s * 0.92, s * 0.8); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+const fabT = weaveTex('#1d3f63', '#24496f', 96); fabT.repeat.set(10, 10);
+const webT = weaveTex('#1b1c1f', '#2a2c31', 40, 256); webT.repeat.set(1, 8);
+const webT2 = webT.clone(); webT2.repeat.set(1, 8); webT2.needsUpdate = true;
+const M = {
+  housing: phys({ color: 0x232529, metalness: 0, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, bumpMap: K.grainTex(5, 14), bumpScale: 0.02 }),
+  top: phys({ color: 0x232529, metalness: 0, roughness: 0.46, clearcoat: 0.2, clearcoatRoughness: 0.45, transparent: true, opacity: 1 }),
+  floor: phys({ color: 0x34383f, metalness: 0, roughness: 0.6 }),
+  male: phys({ color: 0x9aa1ab, metalness: 0, roughness: 0.4, clearcoat: 0.25, clearcoatRoughness: 0.4 }),
+  arm: phys({ color: 0x9aa1ab, metalness: 0, roughness: 0.4, clearcoat: 0.25, clearcoatRoughness: 0.4, side: THREE.DoubleSide }),
+  fabric: phys({ color: 0xffffff, map: fabT, roughness: 0.92, metalness: 0, sheen: 0.4, sheenColor: 0x5a7aa0 }),
+  web: phys({ color: 0xffffff, map: webT, roughness: 0.85, metalness: 0, sheen: 0.3, sheenColor: 0x666666 }),
+  web2: phys({ color: 0xffffff, map: webT2, roughness: 0.85, metalness: 0, sheen: 0.3, sheenColor: 0x666666 }),
+  cut: KM.cut,
+};
+const mesh = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+const holeOf = (pts) => new THREE.Path(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+const rect = (x0, y0, x1, y1, r = 0) => { if (!r) return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; const P = []; const c = [[x1 - r, y0 + r, -90], [x1 - r, y1 - r, 0], [x0 + r, y1 - r, 90], [x0 + r, y0 + r, 180]];
+  for (const [cx, cy, a0] of c) for (let k = 0; k <= 4; k++) { const a = (a0 + k * 22.5) * Math.PI / 180; P.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return P; };
+const ext = (sh, z0, z1, mat, parent, bev = 0.3) => { const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0 - 2 * bev, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 6 }); const m = mesh(g, mat, parent); m.position.z = z0 + bev; return m; };
+const { XO, XI } = G;
+const ZF = 1.2, ZW = 5.4, ZT = 6.6;          // floor top, wall top (cut plane), top plate top
+// ================= HOUSING (female, fixed) =================
+const HOUS = new THREE.Group(); scene.add(HOUS);
+ext(shapeOf(rect(-XO, 0, XO, 40, 1.2)), 0, ZF, M.floor, HOUS, 0.25);                       // floor (lighter grey inside)
+const walls = [[XI, 0, XO, G.LIP[1]], [XI, G.WALL2[0], XO, 40], [-XO, 0, -XI, G.LIP[1]], [-XO, G.WALL2[0], -XI, 40], [-XO, 36, XO, 40], [-5.2, 12, -3.6, 36], [3.6, 12, 5.2, 36]];
+for (const w of walls) ext(shapeOf(rect(...w)), 0, ZW, M.housing, HOUS, 0.2);
+// strap slot frame (full height, outside the cut zone)
+{ const sh = shapeOf(rect(-XO, 40, XO, 53, 3)); sh.holes.push(holeOf(rect(-13.6, 41.5, 13.6, 47.5, 1).reverse())); ext(sh, 0, ZT, M.housing, HOUS, 0.35); }
+// top plate (exterior only): notched at the windows so the hook tabs show
+const TOP = new THREE.Group(); HOUS.add(TOP);
+{ const P = [[-XO + 1.2, 0], [XO - 1.2, 0], [XO, 1.2], [XO, G.WIN[0]], [XI, G.WIN[0]], [XI, G.WIN[1]], [XO, G.WIN[1]], [XO, 40], [-XO, 40], [-XO, G.WIN[1]], [-XI, G.WIN[1]], [-XI, G.WIN[0]], [-XO, G.WIN[0]], [-XO, 1.2]];
+  ext(shapeOf(P), ZW - 0.05, ZT, M.top, TOP, 0.35);
+  // moulded grip ridges + a raised logo-free oval on the top
+  for (let k = 0; k < 5; k++) { const r = mesh(new K.RBox(22, 1.0, 0.5, 2, 0.2), M.top, TOP); r.position.set(0, 25 + k * 2.4, ZT + 0.2); } }
+// cut faces (cut view only)
+const CAPS = new THREE.Group(); HOUS.add(CAPS);
+for (const w of walls) { const f = new THREE.Mesh(new THREE.PlaneGeometry(w[2] - w[0], w[3] - w[1]), M.cut); f.position.set((w[0] + w[2]) / 2, (w[1] + w[3]) / 2, ZW + 0.03); CAPS.add(f); }
+// female strap
+mesh(new THREE.BoxGeometry(25, 230, 1.4), M.web2, HOUS).position.set(0, 44.5 + 115, 3.3);
+// ================= MALE (slides along y by m) =================
+const MALE = new THREE.Group(); scene.add(MALE);
+{ const sh = shapeOf(rect(-XO, -17.5, XO, G.BASE_TOP, 2.2)); sh.holes.push(holeOf(rect(-13.6, -14.2, 13.6, -9.2, 1).reverse())); ext(sh, 0.3, 6.3, M.male, MALE, 0.4); }
+ext(shapeOf(rect(-3, G.BASE_TOP - 1, 3, 24, 1.2)), 1.6, 4.8, M.male, MALE, 0.25);                     // centre guide bar
+mesh(new THREE.BoxGeometry(25, 230, 1.4), M.web, MALE).position.set(0, -11.7 - 115, 3.3);            // male strap
+// arms: one extruded outline each (beam + hook), bent per frame (cantilever shape below the hook)
+const fB = (y) => { const s = Math.min(1, Math.max(0, (y - G.BASE_TOP) / (G.SH_Y - G.BASE_TOP))); return s * s * (3 - s) / 2; };
+function armOutline() { const P = []; const step = 0.5;
+  for (let y = G.BASE_TOP - 0.8; y < G.SH_Y; y += step) P.push([G.ARM_OUT, y]);
+  P.push([G.ARM_OUT, G.SH_Y], [XO - 0.25, G.SH_Y], [XO, G.SH_Y + 0.25], [XO, G.TAB_TOP]);
+  for (let k = 1; k <= 8; k++) { const u = k / 8; P.push([XO + (G.ARM_OUT - XO) * u, G.TAB_TOP + (G.ARM_TOP - G.TAB_TOP) * u]); }
+  P.push([G.ARM_IN + 0.8, G.ARM_TOP]);
+  for (let y = G.ARM_TOP - 0.3; y > G.BASE_TOP - 0.8; y -= step) P.push([G.ARM_IN, y]);
+  return P; }
+const ARMS = [];
+for (const side of [1, -1]) { let P = armOutline(); if (side < 0) P = P.map(([x, y]) => [-x, y]).reverse();
+  const g = new THREE.ExtrudeGeometry(shapeOf(P), { depth: 2.8, bevelEnabled: true, bevelThickness: 0.2, bevelSize: 0.16, bevelSegments: 1, curveSegments: 1 });
+  g.translate(0, 0, 1.8); const m = mesh(g, M.arm, MALE); m.userData.p0 = g.attributes.position.array.slice(); m.userData.side = side; ARMS.push(m); }
+function bend(d) { for (const m of ARMS) { const a = m.geometry.attributes.position.array, p0 = m.userData.p0, s = m.userData.side;
+    for (let i = 0; i < a.length; i += 3) { a[i] = p0[i] - s * d * fB(p0[i + 1]); } m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); } }
+// ================= backpack fabric =================
+const FAB = mesh(new THREE.PlaneGeometry(900, 900), M.fabric, scene); FAB.position.z = -0.4; FAB.castShadow = false;
+{ const seam = mesh(new THREE.BoxGeometry(900, 2.2, 1.2), phys({ color: 0x16304d, roughness: 0.9 }), scene); seam.position.set(0, -80, 0.2); }
+S.shadowAll(scene); FAB.castShadow = false;
+const RIG = K.lightRig(scene, V(0, 5, 0), 70, { key: 2.2, rim: 1.2, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.5));
+// ================= kinematics =================
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[3] !== b[3] || Math.abs(a[2] - b[2]) > 0.6) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+let KK = null;
+function setScene(t) {
+  const k = KK = kin(t); const [_, m, d, shot] = k; const cut = shot === 1;
+  MALE.position.y = m; bend(d);
+  const topA = cut ? Math.max(0, 1 - (t - T.cutIn) / 0.6) : 1;
+  M.top.opacity = topA; TOP.visible = topA > 0.01; M.top.depthWrite = topA > 0.98; CAPS.visible = cut && topA < 0.6;
+  for (const a of ARMS) K.glow(a, (t > T.s1 + 0.4 && t < T.s2) || (t > T.s2 + 0.3 && t < T.s3 + 1.2) ? 0.55 : (t > T.s5 + 0.5 && t < T.ans) ? 0.4 : 0, 0x46c8ff);
+  K.shoot(st, shot === 1 ? CAMC : CAME, t);
+}
+// ================= camera: [t, tx, ty, tz, dist, elev, azim] =================
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const CAME = [ck(0, 0, 17, 262, -12, 6), ck(T.cutIn, 0, 20, 250, -10, 4), ck(T.back, 0, 20, 250, -10, 4), ck(LOOP, 0, 17, 262, -12, 6)];
+const CAMC = [ck(0, 0, 6, 250, -6, 0), ck(T.s2 - 0.3, 0, 6, 250, -6, 0), ck(T.s2 + 0.3, 0, 8, 236, -4, 0), ck(T.s3 + 2.0, 0, 8, 236, -4, 0),
+  ck(T.s4 + 0.6, 7, 7, 158, -3, 0), ck(T.s5, 7, 7, 158, -3, 0), ck(T.s5 + 0.6, 0, 6, 236, -6, 0), ck(T.ans + 0.3, 0, 6, 236, -6, 0), ck(T.ans + 0.9, 0, 4, 250, -4, 0), ck(LOOP, 0, 4, 250, -4, 0)];
+// ================= overlay =================
+const wp = (x, y, z = ZW) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function line(g2, a, P, color, w = 9, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  for (const [c, ww] of [['rgba(0,0,0,0.85)', w + 7], [color, w]]) { g2.strokeStyle = c; g2.lineWidth = ww; g2.setLineDash(dash && ww === w ? dash : []); g2.beginPath(); P.forEach((q, i) => i ? g2.lineTo(...q) : g2.moveTo(...q)); g2.stroke(); } g2.restore(); }
+// hook edges in world coords (side s = +1 right, -1 left)
+const hk = (s, x, y, m, d) => wp(s * (x - d), y + m, 4.7);
+const slopeP = (s, m, d) => [hk(s, XO, G.TAB_TOP, m, d), hk(s, G.ARM_OUT, G.ARM_TOP, m, d)];
+const backP = (s, m, d) => [hk(s, G.ARM_OUT, G.SH_Y, m, d), hk(s, XO, G.SH_Y, m, d)];
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, m, d, shot, sq] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.s5, T.ans, T.back]) K.TXT.flash(g2, 0.05 * Math.max(0, 1 - Math.abs(t - c) / 0.09));
+  const strapP = wp(0, -30 + m, 3.3);
+  if (shot !== 1) {
+    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'IT CLICKS IN.', 'WHY NOT OUT?', 108);
+      if (t > H.iB - 0.2 && t < H.p1 - 0.1) big(g2, 'CLICK!', '#ffffff', 1395, 76);
+      const tugging = (t > H.p1 - 0.05 && t < H.p2 - 0.1) || (t > H.p3 - 0.05 && t < H.p4 - 0.1);
+      if (tugging) { arrowC(g2, 1, strapP[0], strapP[1] - 60, strapP[0], strapP[1] + 150, 34, '#ffffff'); S.outlined(g2, 'PULL', strapP[0] + 150, strapP[1] + 70, 60, '#ffffff'); }
+      if (t > H.p2 - 0.1) big(g2, "WON'T COME OUT", '#ffd21f', 1395, 72);
+      if (t > 0.9) { const tb = wp(XO, 9.5 + m, ZT); S.tag(g2, 1, 'SIDE-RELEASE BUCKLE', tb[0], tb[1], -30, -150, 48, '#ffd21f'); } }
+    else { const sqz = t > T.kA - 0.1 && t < T.kC; if (sqz) { const L = wp(-XO, 9.5 + m, ZT), R = wp(XO, 9.5 + m, ZT); arrowC(g2, 1, L[0] - 150, L[1], L[0] - 8, L[1], 30, '#ffffff'); arrowC(g2, 1, R[0] + 120, R[1], R[0] + 8, R[1], 30, '#ffffff'); S.outlined(g2, 'SQUEEZE', S.CX, L[1] - 110, 60, '#ffffff'); } }
+  } else {
+    const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.s5), s5 = hard(t, T.s5, T.ans), an = hard(t, T.ans, T.back);
+    if (s1) { if (t > T.s1 + 0.3) S.outlined(g2, 'TOP REMOVED, DRAWN BIGGER', S.CX, 560, 44, '#c9d1db');
+      if (t > T.s1 + 0.6) { const a = wp(G.ARM_IN + 0.5, 2 + m, 4.7); S.tag(g2, 1, 'SPRINGY ARM', a[0], a[1], 60, 170, 52, '#46c8ff'); const b = wp(-G.ARM_IN - 0.5, 2 + m, 4.7); S.tag(g2, 1, 'SPRINGY ARM', b[0], b[1], -60, 170, 52, '#46c8ff'); }
+      if (t > T.s1 + 1.7) { const h = wp(XO - 1, 13 + m, 4.7); S.tag(g2, 1, 'HOOK', h[0], h[1], 60, -110, 54, '#ffd21f'); const h2 = wp(-XO + 1, 13 + m, 4.7); S.tag(g2, 1, 'HOOK', h2[0], h2[1], -60, -110, 54, '#ffd21f'); } }
+    if (s2) { const on = m > -18.6;
+      line(g2, 1, slopeP(1, m, d), '#ff8a3d', 10); line(g2, 1, slopeP(-1, m, d), '#ff8a3d', 10);
+      if (t > T.s2 + 0.3) { const sp = slopeP(1, m, d); S.tag(g2, 1, 'SLOPE', (sp[0][0] + sp[1][0]) / 2, (sp[0][1] + sp[1][1]) / 2, 120, -120, 54, '#ff8a3d'); }
+      const contact = m > -18 && m < -12;
+      if (contact) { for (const s of [1, -1]) { const c = wp(s * XI, 0, 4.7); const nx = -7.5 * s, ny = -5, L = Math.hypot(nx, ny); arrowC(g2, 1, c[0] - s * 10, c[1] + 4, c[0] + nx / L * 150 * 1 - s * 10, c[1] - ny / L * 150, 22, '#ff8a3d'); } }
+      if (t > T.iA + 1.0) big(g2, 'THE SLOPE BENDS THE ARM IN', '#ff8a3d', 1395, 58);
+      if (d > 0.3) { const a = wp(G.ARM_OUT + 0.6 - d * fB(3), 3 + m, 4.7); const r = wp(G.ARM_OUT + 0.6, 3 + m, 4.7); line(g2, 0.9, [wp(G.ARM_OUT, G.BASE_TOP + m, 4.7), wp(G.ARM_OUT, G.SH_Y + m, 4.7)], '#ffffff', 4, [10, 10]); } }
+    if (s3) { const after = t > T.jA + 1.35 * 0.55; line(g2, 1, [wp(XI, G.WIN[0], ZW), wp(XO, G.WIN[0], ZW)], '#ffffff', 7);
+      if (t > T.jA + 0.2) { const w = wp(XO + 1, 15, ZW); S.tag(g2, 1, 'WINDOW', w[0], w[1], -40, -120, 52, '#ffffff'); }
+      if (m >= 0 && t > T.jA) big(g2, 'CLICK: IT SPRINGS OUT', '#46c8ff', 1395, 64); }
+    if (s4) { const pulling = t > T.pA - 0.1 && t < T.pB;
+      line(g2, 1, backP(1, m, d), '#46ffd2', 11); line(g2, 1, backP(-1, m, d), '#46ffd2', 11);
+      if (t > T.s4 + 0.6) { const b = backP(1, m, d); S.tag(g2, 1, 'FLAT BACK', (b[0][0] + b[1][0]) / 2, b[0][1], -300, -170, 54, '#46ffd2'); }
+      if (pulling) { arrowC(g2, 1, 170, 980, 170, 1240, 32, '#ffffff'); S.outlined(g2, 'PULL', 170, 1310, 56, '#ffffff');
+        if (m < 0.05) { const c = wp(XI + 2.2, G.SH_Y, 4.7); arrowC(g2, 1, c[0], c[1] + 30, c[0], c[1] - 170, 24, '#46ffd2'); } }
+      line(g2, 0.95, [wp(G.ARM_OUT, G.BASE_TOP + m, 5.0), wp(G.ARM_OUT, G.SH_Y + m, 5.0)], '#ffffff', 4, [12, 10]);
+      if (t > T.pA + 1.2) { const a = wp(G.ARM_OUT, 1 + m, 5); S.tag(g2, 1, 'ARM STAYS PUT', a[0], a[1], -70, 120, 50, '#ffffff'); }
+      if (t > T.pA + 0.4) big(g2, 'NO SIDEWAYS PUSH = NO BEND', '#46ffd2', 1395, 58); }
+    if (s5) { const sqz = t > T.qA - 0.1 && t < T.qD; if (sqz) { const L = wp(-XO, 9.5 + Math.max(m, -3), ZW), R = wp(XO, 9.5 + Math.max(m, -3), ZW);
+        arrowC(g2, 1, L[0] - 140, L[1], L[0] - 6, L[1], 28, '#ffffff'); arrowC(g2, 1, R[0] + 116, R[1], R[0] + 6, R[1], 28, '#ffffff'); S.outlined(g2, 'SQUEEZE', S.CX, Math.min(L[1], R[1]) - 140, 58, '#ffffff'); }
+      if (t > T.qB) big(g2, 'HOOKS SLIP PAST THE EDGE', '#46c8ff', 1395, 60); }
+    if (an) { line(g2, 1, slopeP(1, m, d), '#ff8a3d', 10); line(g2, 1, slopeP(-1, m, d), '#ff8a3d', 10); line(g2, 1, backP(1, m, d), '#46ffd2', 11); line(g2, 1, backP(-1, m, d), '#46ffd2', 11);
+      const yy = 1300; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.84)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'A SLOPE TO GET IN,', S.CX, yy - 10, 64, '#ff8a3d'); S.outlined(g2, 'A FLAT BACK TO STAY IN', S.CX, yy + 85, 64, '#46ffd2'); g2.restore(); }
+    K.TXT.step(g2, s1, 1, 'TWO SPRINGY ARMS', 66);
+    K.TXT.step(g2, s2, 2, 'IN: THE SLOPE BENDS IT', 62);
+    K.TXT.step(g2, s3, 3, 'PAST THE EDGE: CLICK', 64);
+    K.TXT.step(g2, s4, 4, 'PULL: THE FLAT BACK CATCHES', 56);
+    K.TXT.step(g2, s5, 5, 'SQUEEZE TO LET GO', 64);
+  }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
