@@ -5,3 +5,4 @@ Fresh review (v1): clarity YES (first round), visual 4.8 (5/5/5/4/5/5). Notes: '
 ONE fix pass (rule: score ~5 -> fix once, no re-score): all of the above except materials/lighting (kit-level).
 Rebuild: <venv>/python vo.py <ttsdir> vo; <venv>/python kin.py; <venv>/python audio.py; bash master_p127.sh vo_stem.wav bed_stem.wav mix.wav 4 -5 -15; <venv>/python mkpost.py
 Render: node tools/render/render.js posts/p127/scene.html <frames> 30 1 0 1003 0.75 0 0 1 1080 1920 1 (0.43 s/frame); encode.sh <frames> mix.wav <mp4> 33.41 30
+Status: SCHEDULED 29 Dec 2026 17:00 (media/p127, Metricool 488002253 PENDING).

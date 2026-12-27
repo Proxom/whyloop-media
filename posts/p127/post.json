@@ -61,9 +61,11 @@
  ],
  "qualityAudit": "HARD GATE PASS (final v2): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 33.41 s, -15.1 LUFS, TP -2.8 dBTP, HP4k gap 20.1 dB, first/last luma 79.0/75.6, KIN PASS (hook never inside a wall over the whole loop, bend solved by bisection; slope 33.7 deg -> bend grows 0-4 mm over 6 mm of travel; flat back: 4.0 mm needed at once to pull out; squeeze 4.6 clears the 4.0 lip; arm never hits the guide bar; stop at m=1.5), safe zones checked, spelling flags only names/handles/hashtags, sources 3 (US 6226844, KapyCAD buckles, Crafti side-release buckle).",
  "visualScore": "4.8 (5/5/5/4/5/5) fresh reviewer v1; clarity YES first round (2-sentence explanation correct, 14yo YES). ONE fix pass, no re-score: EDGE label (steps 2-4) + 'EDGE PUSHES BACK' arrow label, arms glow blue for the whole cut view, pull shot widened (both hooks), squeeze arrows ride the hook tips and fade once out, arms straighten as soon as the hooks leave, PULL arrow on the slide-out (cut + exterior), 'TOP REMOVED, SIMPLIFIED'.",
- "status": "ready",
+ "status": "scheduled",
  "mediaUrls": [
   "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p127/buckle_reel.mp4",
   "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p127/cover.jpg"
- ]
+ ],
+ "metricoolPostId": 488002253,
+ "scheduledAt": "2026-12-29T17:00 Europe/London"
 }
