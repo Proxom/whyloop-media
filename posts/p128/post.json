@@ -67,5 +67,12 @@
   "https://patents.google.com/patent/US4425770A/en",
   "https://patents.google.com/patent/US6516640B2/en",
   "https://engineerfix.com/how-a-steering-wheel-lock-works/"
+ ],
+ "qualityAudit": "HARD GATE PASS (final v2): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 32.57 s, -15.0 LUFS, TP -3.1 dBTP, HP4k gap 19.9 dB, first/last luma 75.1/73.0, KIN PASS (120 Hz: bolt never overlaps the collar, tab never overlaps the cam finger or the ledge, finger never hits the ledge or bolt, collar never hits the plug; collar angle limited by bisection; bolt drops at most 260 mm/s to the lowest free position; play in the notch +-0.97 deg; 3 drops at 1.92 / 18.77 / 28.93 s = the 'Clunk!' clips), safe zones checked, spelling flags only handle/hashtags, sources 3 (US 4425770 A, US 6516640 B2, Engineer Fix).",
+ "visualScore": "4.7 (4/5/5/6/4/4) fresh reviewer v1, clarity YES first round; one fix pass (hook wording, STEERING COLUMN label, label overlaps, payoff card below the mechanism, no camera jump at step 5, shorter shaft, softer flashes); no re-score per rule",
+ "status": "ready",
+ "mediaUrls": [
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p128/steering_lock_reel.mp4",
+  "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p128/cover.jpg"
  ]
 }
