@@ -62,9 +62,11 @@
  ],
  "qualityAudit": "HARD GATE PASS (final v2): 1080x1920 30 fps H.264 High yuv420p, AAC 48 kHz, 31.60 s, -15.0 LUFS, TP -2.9 dBTP, HP4k gap 20.7 dB, first/last luma 74.4/72.3, KIN PASS (involute teeth rotor gear z20 / reverser z16 and one-way pinion z8 / barrel wheel z30 checked with shapely at 120 Hz over the whole loop: overlap 0, min gap 0.03 mm; static clearances >= 1.18 mm; rotor = damped physical pendulum, stays within 12.9 deg of down while the case tilts 40 deg; loop seamless: psi, rotor, gears and spring repeat), safe zones checked (0.5 s frame), spelling OK (flags: hashtags, handle, source name, caseback, overwound), sources 4, every claim sourced (half-moon rotor + gravity, reversing wheels both directions, reduction gears, about two days, slipping bridle).",
  "visualScore": "4.3 (5/5/4/4/4/4) fresh reviewer v1; clarity YES first round (2-sentence explanation correct, 14yo YES). ONE fix pass, no re-score: one-way action shown (reverser wheel turns see-through, one-way pinion + barrel wheel with steady green arrows, input wheel arrow flips with the swing), WOUND meter fills during step 4 and the spring visibly tightens, dial step text matches the meter (FULL SPRING: ABOUT 2 DAYS, meter drains slowly), tags moved onto their parts (MAINSPRING on the coil, hands tag on the hub), WATCH needle replaced by a rim arrow WATCH TOP, hook tag over the title removed, gravity arrow at the end of the pivot line, rotor keeps one gold colour (no glow), darker bridge (read as a white wedge), recap watch bigger, label collisions removed. Not done: forearm model (big outer models score 3-4, AGENT lesson).",
- "status": "ready",
+ "status": "scheduled",
  "mediaUrls": [
   "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p129/watch_reel.mp4",
   "https://raw.githubusercontent.com/Proxom/whyloop-media/main/media/p129/cover.jpg"
- ]
+ ],
+ "metricoolPostId": 491833494,
+ "scheduledAt": "2026-12-31T17:00 Europe/London"
 }
