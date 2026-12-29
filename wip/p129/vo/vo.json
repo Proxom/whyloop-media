@@ -1,0 +1,37 @@
+[
+ {
+  "i": 0,
+  "text": "No battery. You never wind it. So what keeps this watch running?",
+  "dur": 3.328
+ },
+ {
+  "i": 1,
+  "text": "Inside, there's a heavy half-moon weight on a pivot. Gravity pulls its heavy side down.",
+  "dur": 4.544
+ },
+ {
+  "i": 2,
+  "text": "When you walk, your arm swings, and the watch tilts. But the weight stays down, so it swings around inside the watch.",
+  "dur": 6.165
+ },
+ {
+  "i": 3,
+  "text": "Gears catch every swing, either way, and turn them all in one direction...",
+  "dur": 3.52
+ },
+ {
+  "i": 4,
+  "text": "...winding a coiled spring, tighter and tighter.",
+  "dur": 2.24
+ },
+ {
+  "i": 5,
+  "text": "That spring runs the watch. Fully wound, it lasts about two days.",
+  "dur": 3.371
+ },
+ {
+  "i": 6,
+  "text": "Your arm moves the watch. Gravity holds the weight. That winds it.",
+  "dur": 3.499
+ }
+]
