@@ -34,7 +34,7 @@ const leatherT = cv(256, 1024, (g, w, h) => { g.fillStyle = '#5a3420'; g.fillRec
   g.strokeStyle = '#d9c3a0'; g.lineWidth = 3; g.setLineDash([14, 10]); for (const x of [20, w - 20]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } });
 const M = {
   plate: phys({ color: 0xffffff, map: perlage, metalness: 0.85, roughness: 0.42, envMapIntensity: 1.0 }),
-  bridge: phys({ color: 0xc9ced4, metalness: 1, roughness: 0.3, roughnessMap: stripeR, envMapIntensity: 1.2 }),
+  bridge: phys({ color: 0x8e949c, metalness: 1, roughness: 0.32, roughnessMap: stripeR, envMapIntensity: 1.2 }),
   rotor: phys({ color: 0xc8963a, metalness: 1, roughness: 0.3, roughnessMap: stripeR, envMapIntensity: 1.25 }),
   rotorRim: phys({ color: 0xb5842c, metalness: 1, roughness: 0.2, envMapIntensity: 1.3 }),
   steel: KM.steel, chrome: KM.chrome, brass: KM.brass, machined: KM.machined,
@@ -99,7 +99,8 @@ const NS = 1100; const springGeo = new THREE.BufferGeometry(); const sPos = new 
 const SPR = mesh(springGeo, M.spring, WATCH); SPR.castShadow = false; SPR.position.set(BX, BY, 0);
 const TH = 0.17, R0 = 1.15, R1 = 4.35, NT0 = 7.0;
 const [nLo, nHi] = [G.n_range[0] - 0.05, G.n_range[1] + 0.05];
-function setSpring(arbor, n) { const u = Math.min(1, Math.max(0, (n - nLo) / (nHi - nLo))); const p = Math.exp(Math.log(0.42) + (Math.log(2.6) - Math.log(0.42)) * u); const nt = NT0 + n;
+const NA = G.n_s4[0], NB = G.n_s4[1];
+function setSpring(arbor, n) { const u = 0.1 + 0.85 * Math.min(1, Math.max(0, (n - NA) / (NB - NA))); const p = Math.exp(Math.log(0.42) + (Math.log(2.6) - Math.log(0.42)) * u); const nt = NT0 + n;
   for (let i = 0; i < NS; i++) { const s = i / (NS - 1); const r = R0 + (R1 - R0 - TH) * Math.pow(s, p) + TH / 2; const a = arbor - 2 * Math.PI * nt * s; const c = Math.cos(a), sn = Math.sin(a);
     const ri = r - TH / 2, ro = r + TH / 2, j = i * 12; const z0 = 0.45, z1 = 2.05;
     sPos.set([ri * c, ri * sn, z0, ri * c, ri * sn, z1, ro * c, ro * sn, z1, ro * c, ro * sn, z0], j); }
@@ -168,9 +169,8 @@ function setScene(t) {
   const backA = shot === 1 ? Math.max(0, 1 - (t - T.cutIn) / 0.6) : shot === 3 ? Math.min(1, (t - T.ans) / 0.6) : 1;
   M.back.opacity = backA; BACKG.visible = backA > 0.01; M.back.depthWrite = backA > 0.98;
   const winding = shot === 1 && t > T.s4 - 0.2 ? sm((t - T.s4 + 0.2) / 0.6) * (1 - sm((t - T.flipA + 0.5) / 0.4)) : 0;
-  const g1 = shot === 1 && t > T.s1 + 0.3 && t < T.s3 ? 0.32 : 0; K.glow(ROT, g1, 0x46c8ff);
-  const g3 = shot === 1 && t > T.s3 + 0.2 && t < T.flipA ? 0.6 : 0; K.glow(REVIN, g3, 0xff8a3d); K.glow(REVOUT, g3, 0xff8a3d); K.glow(BARW, g3 && t < T.s4 ? 0.6 : 0, 0x46ffb0); K.glow(SPR, winding * 0.6, 0x46ffb0);
-  setOp(BARW, 1 - 0.8 * winding);
+  const g3 = shot === 1 && t > T.s3 + 0.2 && t < T.flipA ? 0.6 : 0; K.glow(REVIN, g3, 0xff8a3d); K.glow(REVOUT, g3, 0xff8a3d); K.glow(SPR, winding * 0.6, 0x46ffb0);
+  setOp(BARW, 1 - 0.8 * winding); setOp(REVIN, g3 && t < T.s4 + 0.3 ? 0.5 : 1);
   scene.updateMatrixWorld(true);
   const keys = shot === 1 ? CAMC : shot === 2 ? CAMD : shot === 3 ? CAMA : CAME;
   const c = S.orbitCam(keys, t);
@@ -180,9 +180,9 @@ function setScene(t) {
 // ================= camera: [t, tx, ty, tz, dist, elev, azim] =================
 const ck = (t, x, y, dist, el = 0, az = 0, z = 0) => [t, x, y, z, dist, el, az];
 const CAME = [ck(0, 0, 5, 210), ck(T.cutIn, 0, 3, 205), ck(LOOP, 0, 5, 210)];
-const CAMC = [ck(T.cutIn, 0, 3, 205), ck(T.s1 + 0.6, 0, -3.2, 190), ck(T.s3 - 0.3, 0, -3.2, 190), ck(T.s3 + 0.5, -3, 5.5, 122), ck(T.s4 - 0.4, -3, 5.5, 122), ck(T.s4 + 0.4, BX, BY - 1.5, 78), ck(T.flipA, BX, BY - 1.5, 78)];
+const CAMC = [ck(T.cutIn, 0, 3, 205), ck(T.s1 + 0.6, 0, -3.2, 190), ck(T.s3 - 0.3, 0, -3.2, 190), ck(T.s3 + 0.5, -3, 5.5, 122), ck(T.s4 - 0.4, -3, 5.5, 122), ck(T.s4 + 0.4, BX, BY + 1.0, 86), ck(T.flipA, BX, BY + 1.0, 86)];
 const CAMD = [ck(T.flipA, 0, 2, 205), ck(T.flipB + 0.25, 0, 0, 196)];
-const CAMA = [ck(T.flipB + 0.25, 0, 2, 205), ck(T.ans + 0.5, 0, -12, 250), ck(T.back, 0, -12, 250), ck(LOOP, 0, 5, 210)];
+const CAMA = [ck(T.flipB + 0.25, 0, 2, 205), ck(T.ans + 0.5, 0, -10, 218), ck(T.back, 0, -10, 218), ck(LOOP, 0, 5, 210)];
 // ================= overlay =================
 const wp = (x, y, z = 4.8) => K.screenOf(st, WATCH, x, y, z);
 function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
@@ -206,40 +206,40 @@ function overlay(t) {
   if (shot === 0) {
     K.TXT.hook(g2, 1, 'NO BATTERY.', 'WHO WINDS IT?', 108);
     if (t > 0.45) K.TXT.circle(g2, 1, comP[0], comP[1] + 0.6 * pm, 120, [-250, 160]);
-    if (t > 1.1) { const c = wp(-15, 15, 6); S.tag(g2, 1, 'AUTOMATIC WATCH', c[0], c[1], -40, -150, 48, '#ffd21f'); }
   } else if (shot === 1) {
     const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.flipA);
-    if (t < T.s1 + 2.2) S.outlined(g2, 'CASEBACK OFF, SIMPLIFIED', S.CX, 560, 44, '#c9d1db');
+    if (t < T.s1 + 2.2) S.outlined(g2, 'CASEBACK OFF, SIMPLIFIED', S.CX, 560, 46, '#eef2f6');
     if (s1 || s2) { // gravity reference: fixed screen column + dashed vertical through the pivot
-      arrowC(g2, 1, 150, 880, 150, 1160, 30, '#ffd21f'); S.outlined(g2, 'GRAVITY', 150, 1232, 46, '#ffd21f');
-      line(g2, 0.9, [[piv[0], piv[1]], [piv[0], piv[1] + 380]], '#ffd21f', 5, [14, 12]);
+      line(g2, 0.9, [[piv[0], piv[1]], [piv[0], piv[1] + 300]], '#ffd21f', 5, [14, 12]); arrowC(g2, 1, piv[0], piv[1] + 290, piv[0], piv[1] + 380, 22, '#ffd21f'); S.outlined(g2, 'GRAVITY', piv[0] - 130, piv[1] + 372, 46, '#ffd21f');
       if (t > T.s1 + 0.6) S.tag(g2, 1, 'PIVOT', piv[0], piv[1], 150, -150, 50, '#ffffff');
-      if (t > T.s1 + 1.4) S.tag(g2, 1, 'HEAVY HALF-MOON WEIGHT', comP[0], comP[1], 40, 190, 50, '#46c8ff');
-      if (s1 && t > T.s1 + 2.6) big(g2, 'ITS HEAVY SIDE HANGS DOWN', '#46c8ff', 1395, 60); }
-    if (s2) { const top = wp(0, 16, 5.4); line(g2, 1, [piv, top], '#ffffff', 7); S.tag(g2, 1, 'WATCH', top[0], top[1], 70, -40, 48, '#ffffff');
-      if (Math.abs(psi) > 0.05) { const a0 = -Math.PI / 2, a1 = -Math.PI / 2 - psi; arcArrow(g2, 1, piv[0], piv[1], 250, a0, a1, '#ffffff', 9); }
+      if (t > T.s1 + 1.4) S.tag(g2, 1, 'HEAVY SIDE', comP[0] + 4.5 * pm, comP[1], 120, 40, 50, '#46c8ff');
+      if (s1 && t > T.s1 + 2.6) big(g2, 'GRAVITY PULLS IT DOWN', '#46c8ff', 1395, 60); }
+    if (s2) { const r1 = wp(0, 19.6, 6.2), r2 = wp(0, 23.6, 6.2); arrowC(g2, 1, r2[0] + (r2[0] - r1[0]) * 0.9, r2[1] + (r2[1] - r1[1]) * 0.9, r1[0], r1[1], 20, '#ffffff'); S.tag(g2, 1, 'WATCH TOP', r2[0], r2[1], 90, 70, 46, '#ffffff');
+      if (Math.abs(psi) > 0.18) { const a0 = -Math.PI / 2, a1 = -Math.PI / 2 - psi; arcArrow(g2, 1, piv[0], piv[1], 300, a0, a1, '#ffffff', 9); }
       if (t > T.s2 + 3.2) big(g2, 'SO IT SWINGS INSIDE THE WATCH', '#46c8ff', 1395, 58); else big(g2, 'THE WEIGHT STAYS DOWN', '#46c8ff', 1395, 60); }
     if (s3) { const rv = wp(P.rev[0], P.rev[1], 3.5), rg = wp(0, 0, 3.5), bw = wp(BX, BY, 2.8);
       const dir = sg; if (dir !== 0) arcArrow(g2, 1, rv[0], rv[1], (RP.rev + 1.1) * pxPerMm(3.5), -0.9 * dir - 1.2, 0.9 * dir - 1.2, '#ff8a3d', 10);
       arcArrow(g2, 1, bw[0], bw[1], (RP.bar + 1.2) * pxPerMm(2.8), 3.9, 2.2, '#46ffb0', 12);
-      if (t > T.s3 + 0.5) S.tag(g2, 1, 'REVERSER: BOTH WAYS', rv[0], rv[1], 140, -230, 48, '#ff8a3d');
-      if (t > T.s3 + 1.6) S.tag(g2, 1, 'ALWAYS ONE WAY', bw[0] - RP.bar * pxPerMm(2.8) * 0.5, bw[1] + RP.bar * pxPerMm(2.8) * 0.5, -10, 260, 50, '#46ffb0');
-      S.outlined(g2, 'DRAWN BIGGER, SPED UP', S.CX, 560, 44, '#c9d1db');
-      if (t > T.s3 + 2.0) big(g2, 'EVERY SWING TURNS IT ONE WAY', '#ff8a3d', 1395, 56); }
+      { const pp = wp(P.rev[0], P.rev[1], 2.8); arcArrow(g2, 1, pp[0], pp[1], (RP.out + 0.9) * pxPerMm(2.8), 0.2, 1.9, '#46ffb0', 9); }
+      if (t > T.s3 + 0.5) S.tag(g2, 1, 'REVERSER WHEEL: BOTH WAYS', rv[0] + RP.rev * pxPerMm(3.5) * 0.7, rv[1] - RP.rev * pxPerMm(3.5) * 0.7, 60, -200, 46, '#ff8a3d');
+      if (t > T.s3 + 1.2) S.tag(g2, 1, 'ONE-WAY PINION INSIDE', rv[0], rv[1], 170, 170, 46, '#46ffb0');
+      if (t > T.s3 + 1.9) S.tag(g2, 1, 'ALWAYS ONE WAY', bw[0] - RP.bar * pxPerMm(2.8) * 0.75, bw[1] - RP.bar * pxPerMm(2.8) * 0.55, -30, -170, 48, '#46ffb0');
+      if (t < T.s3 + 1.8) S.outlined(g2, 'DRAWN BIGGER, SPED UP', S.CX, 560, 46, '#eef2f6');
+      if (t > T.s3 + 2.2) big(g2, 'EVERY SWING WINDS ONE WAY', '#ffffff', 1395, 60); }
     if (s4) { const bw = wp(BX, BY, 2.0); const pmb = pxPerMm(2.0);
-      if (t > T.s4 + 0.5) S.tag(g2, 1, 'MAINSPRING', bw[0] + 3.4 * pmb, bw[1] + 0.8 * pmb, 40, 260, 54, '#46ffb0');
+      if (t > T.s4 + 0.5) { const q = wp(BX + 3.1 * Math.cos(bar + Math.PI / 3), BY + 3.1 * Math.sin(bar + Math.PI / 3), 2.05); S.tag(g2, 1, 'MAINSPRING', q[0], q[1], 200, -40, 54, '#46ffb0'); }
       if (t > T.s4 + 0.8) arcArrow(g2, 1, bw[0], bw[1], 1.6 * pmb, 3.6, 2.0, '#ffffff', 10);
       if (t > T.s4 + 1.0) big(g2, 'TIGHTER AND TIGHTER', '#46ffb0', 1395, 66);
-      meter(g2, sm((t - T.s4 - 0.2) / 0.3), lvl, 'WOUND'); }
+      meter(g2, sm((t - T.s4 - 0.2) / 0.3), 0.2 + 0.75 * Math.min(1, Math.max(0, (n - G.n_s4[0]) / (G.n_s4[1] - G.n_s4[0]))), 'WOUND'); }
     K.TXT.step(g2, s1, 1, 'A HEAVY HALF-MOON WEIGHT', 62);
     K.TXT.step(g2, s2, 2, 'WATCH TILTS, WEIGHT STAYS DOWN', 54);
     K.TXT.step(g2, s3, 3, 'BOTH WAYS IN, ONE WAY OUT', 60);
     K.TXT.step(g2, s4, 4, 'IT WINDS THE MAINSPRING', 62);
   } else if (shot === 2) {
     const a = t > T.flipA + 0.5 ? 1 : 0;
-    meter(g2, 1, lvl, 'WOUND');
-    if (t > T.s5 + 0.8) { const c = wp(0, 15, -5.5); S.tag(g2, 1, 'THE SPRING TURNS THE HANDS', c[0], c[1], 0, -200, 48, '#ffffff'); }
-    if (t > T.s5 + 1.6) big(g2, 'FULLY WOUND: ABOUT 2 DAYS', '#46ffb0', 1395, 62);
+    meter(g2, 1, 0.95 - 0.2 * sm((t - T.s5) / (T.flipB - T.s5)), 'WOUND');
+    if (t > T.s5 + 0.8) { const c = wp(0, 0, -5.5); S.tag(g2, 1, 'THE SPRING TURNS THE HANDS', c[0], c[1], 60, 250, 48, '#ffffff'); }
+    if (t > T.s5 + 1.6) big(g2, 'FULL SPRING: ABOUT 2 DAYS', '#46ffb0', 1395, 62);
     K.TXT.step(g2, a, 5, 'THE SPRING RUNS THE WATCH', 60);
   } else {
     if (t < T.back) { const yy = 1300; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.86)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();

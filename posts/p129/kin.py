@@ -106,4 +106,4 @@ print('static clearances mm', {k: round(v, 2) for k, v in cl.items()}); KIN_OK =
 print('KIN PASS' if KIN_OK else 'KIN FAIL')
 rows = [[round(float(x), 5) for x in (tt[i], psi[i], TH[i], phi[i], rev_in[i], out[i], bar[i], n[i], flip[i], shot[i], np.sign(dphi[i]))] for i in range(N)]
 json.dump(rows, open('kin.json', 'w'))
-json.dump(dict(LOOP=LOOP, T=T, VO_AT=VO_AT, M=M, Z=Z, P=P, RP=rp, FPS_K=FPS, KIN_OK=KIN_OK, n_range=[float(n.min()), float(n.max())]), open('geom.json', 'w'), indent=1)
+json.dump(dict(LOOP=LOOP, T=T, VO_AT=VO_AT, M=M, Z=Z, P=P, RP=rp, FPS_K=FPS, KIN_OK=KIN_OK, n_range=[float(n.min()), float(n.max())], n_s4=[float(n[np.searchsorted(tt, T['s4'])]), float(n[np.searchsorted(tt, T['flipA'])])]), open('geom.json', 'w'), indent=1)

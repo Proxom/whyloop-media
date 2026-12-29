@@ -23,15 +23,15 @@ Rolex, Perpetual rotor (the half-moon oscillating weight is held by Earth's grav
 Rolex, Reversing wheels (they transmit energy to the mainspring whichever direction the weight turns): https://www.rolex.com/en-us/watchmaking/features/movements/reversing-wheels
 Jomashop, Movements: Automatic (two reverser wheels; most automatic watches have a power reserve of at least 38 hours): https://www.jomashop.com/blog/guides/movements-automatic"""
 alt = ("3D animation of a steel wristwatch on a brown leather strap, seen from the back through a glass caseback, with a voiceover. The watch tilts left and right while a gold half-moon weight inside keeps hanging down, under the question No battery, who winds it? "
-       "Then the caseback comes off, simplified: 1, a heavy half-moon weight on a pivot, glowing blue, with a yellow gravity arrow and a dashed line straight down. "
-       "2, the watch tilts with a white line marking its top while the weight stays down, so it swings inside the watch. "
-       "3, drawn bigger: a small gear on the weight turns a gold reversing wheel back and forth, with an orange arrow that flips direction, while a big wheel next to it, marked always one way, turns only one way with a green arrow. "
+       "Then the caseback comes off, simplified: 1, a heavy half-moon weight on a pivot, its heavy side labeled, with a yellow dashed line from the pivot straight down to a gravity arrow. "
+       "2, the watch tilts, with an arrow marking the watch top and a curved arrow showing the tilt, while the weight stays down, so it swings inside the watch. "
+       "3, drawn bigger: a small gear on the weight turns a gold reversing wheel back and forth, with an orange arrow that flips direction; the wheel turns see-through to show a one-way pinion inside, which, like the big wheel next to it, marked always one way, turns only one way with green arrows. "
        "4, close up, a coiled mainspring inside the big wheel winds tighter and tighter and a green meter marked wound rises. "
-       "5, the watch turns over to its silver dial with the time near 10:10 and a red seconds hand sweeping: the spring turns the hands, fully wound about 2 days, while the meter slowly drops. "
+       "5, the watch turns over to its silver dial with the time near 10:10 and a red seconds hand sweeping: the spring turns the hands, a full spring lasts about 2 days, while the meter slowly drops. "
        "The watch turns back, swinging again, and the payoff card reads Your arm moves the watch, gravity holds the weight; a follow line appears and the video loops.")
-on = ['INSIDE IT', 'NO BATTERY.', 'WHO WINDS IT?', 'AUTOMATIC WATCH', 'CASEBACK OFF, SIMPLIFIED', 'GRAVITY', 'PIVOT', 'HEAVY HALF-MOON WEIGHT', 'ITS HEAVY SIDE HANGS DOWN', 'WATCH',
-      'THE WEIGHT STAYS DOWN', 'SO IT SWINGS INSIDE THE WATCH', 'REVERSER: BOTH WAYS', 'ALWAYS ONE WAY', 'DRAWN BIGGER, SPED UP', 'EVERY SWING TURNS IT ONE WAY', 'MAINSPRING', 'TIGHTER AND TIGHTER', 'WOUND',
-      'THE SPRING TURNS THE HANDS', 'FULLY WOUND: ABOUT 2 DAYS', 'YOUR ARM MOVES THE WATCH,', 'GRAVITY HOLDS THE WEIGHT',
+on = ['INSIDE IT', 'NO BATTERY.', 'WHO WINDS IT?', 'CASEBACK OFF, SIMPLIFIED', 'GRAVITY', 'PIVOT', 'HEAVY SIDE', 'GRAVITY PULLS IT DOWN', 'WATCH TOP',
+      'THE WEIGHT STAYS DOWN', 'SO IT SWINGS INSIDE THE WATCH', 'REVERSER WHEEL: BOTH WAYS', 'ONE-WAY PINION INSIDE', 'ALWAYS ONE WAY', 'DRAWN BIGGER, SPED UP', 'EVERY SWING WINDS ONE WAY', 'MAINSPRING', 'TIGHTER AND TIGHTER', 'WOUND',
+      'THE SPRING TURNS THE HANDS', 'FULL SPRING: ABOUT 2 DAYS', 'YOUR ARM MOVES THE WATCH,', 'GRAVITY HOLDS THE WEIGHT',
       'A HEAVY HALF-MOON WEIGHT', 'WATCH TILTS, WEIGHT STAYS DOWN', 'BOTH WAYS IN, ONE WAY OUT', 'IT WINDS THE MAINSPRING', 'THE SPRING RUNS THE WATCH', 'FOLLOW → A NEW MACHINE EVERY DAY']
 vo = [d['text'] for d in json.load(open('vo/vo.json'))]
 src = ['https://en.wikipedia.org/wiki/Automatic_watch', 'https://www.rolex.com/en-us/watchmaking/features/movements/perpetual-rotor',
