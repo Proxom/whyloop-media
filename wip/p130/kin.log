@@ -1,0 +1,9 @@
+drum contact u 2.107 2.107 theta contact 25.14 rest u [0.306, 0.301]
+contact events [0.9583, 23.9833, 29.0917] target 23.98
+LOOP 32.82 T {'cutIn': 4.4, 's1': 4.4, 's2': 7.16, 's3': 11.55, 's4': 14.61, 'leakA': 14.91, 'leakB': 17.48, 's5': 18.28, 'pushA': 18.63, 'thud': 23.98, 'ans': 26.71, 'fillA': 26.86, 'fillB': 27.71, 'dumpA': 28.61, 'dumpB': 29.32, 'back': 30.62, 'refA': 30.82, 'refB': 31.72, 'thud_real': 23.98, 'thud2': 29.09} H {'pA': 0.35, 'pB': 1.25, 'thud': 0.96}
+rest: theta 0.0 u [0.3063, 0.3007] plate 175.0 | applied: theta 25.1436 u [2.1069, 2.0457] plate 109.1
+stroke mm 65.9 wheel speeds: start 1.25 end 1.3409999999998945 end angle 3492.0 mod 36 0.0
+psi at leakB 61.0 at thud 30.53 min lining gap 0.0
+collisions 0
+KIN PASS
+EXIT 0

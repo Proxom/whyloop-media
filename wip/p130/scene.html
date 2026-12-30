@@ -1,0 +1,254 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p130 truck spring brake "THE AIR RUNS OUT. / WHY DO BRAKES GO ON?" (group V, track A). Built from kit/kit.js. Units mm.
+// Shot 0: outside view from under the truck (inboard side): tyre, drum, dust shield, axle, slack adjuster, brake chamber, air line.
+// Shot 1: cut view: chamber cut open (spring, plate, air pocket, rod), dust shield removed (shoes, rollers, S-cam, drum).
+// kin.json rows: [t, theta (cam + lever, deg CCW), uR, uL (shoe outward deg), drum (deg), psi, shot, contact]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const LOOP = G.LOOP, T = G.T, H = G.HOOK;
+const st = K.makeKit({ fov: 30, bg: 0x101318, envIntensity: 1.05, near: 5, far: 12000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const D2R = Math.PI / 180;
+const M = {
+  iron: phys({ color: 0x5b6067, metalness: 0.85, roughness: 0.62, bumpMap: K.grainTex(9, 26), bumpScale: 0.35 }),
+  ironIn: phys({ color: 0x9aa1aa, metalness: 1, roughness: 0.4, roughnessMap: KM.machined.roughnessMap, envMapIntensity: 1.2 }),
+  web: phys({ color: 0x39424e, metalness: 0.5, roughness: 0.5, clearcoat: 0.3 }),
+  lining: phys({ color: 0x8a6d4e, metalness: 0, roughness: 0.92, bumpMap: K.grainTex(5, 30), bumpScale: 0.5 }),
+  cam: phys({ color: 0xd9a441, metalness: 1, roughness: 0.3, envMapIntensity: 1.2 }),
+  steel: KM.steel, chrome: KM.chrome, machined: KM.machined,
+  lever: phys({ color: 0x9fa7b1, metalness: 1, roughness: 0.42, envMapIntensity: 1.2 }),
+  black: phys({ color: 0x17191c, metalness: 0.2, roughness: 0.45, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+  band: phys({ color: 0xb4bac2, metalness: 1, roughness: 0.3 }),
+  inner: phys({ color: 0x5d646e, metalness: 0.3, roughness: 0.7, side: THREE.DoubleSide }),
+  cut: KM.cut, rubber: KM.rubber, brass: KM.brass,
+  spring: phys({ color: 0xdde2e8, metalness: 1, roughness: 0.25, envMapIntensity: 1.3 }),
+  plate: phys({ color: 0xc3c9d0, metalness: 1, roughness: 0.32 }),
+  air: phys({ color: 0x5cc0ff, metalness: 0, roughness: 0.2, transparent: true, opacity: 0.42, emissive: 0x1a6fb0, emissiveIntensity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
+  shield: phys({ color: 0x2d3238, metalness: 0.6, roughness: 0.55 }),
+  rim: phys({ color: 0x5f656d, metalness: 0.6, roughness: 0.45, clearcoat: 0.4 }),
+  back: phys({ color: 0x262b32, metalness: 0.5, roughness: 0.7 }),
+};
+for (const k of ['iron', 'ironIn', 'rim', 'shield', 'black', 'web', 'lever', 'band', 'plate']) M[k].side = THREE.DoubleSide;
+const mesh = (geo, mat, parent) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+const shapeOf = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+const ext = (sh, z0, z1, mat, parent, bev = 0.6, seg = 6) => { const g = new THREE.ExtrudeGeometry(sh, { depth: z1 - z0 - 2 * bev, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: seg }); const m = mesh(g, mat, parent); m.position.z = z0 + bev; return m; };
+const cylZ = (r, z0, z1, mat, parent, x = 0, y = 0, seg = 48) => { const m = mesh(new THREE.CylinderGeometry(r, r, z1 - z0, seg), mat, parent); m.rotation.x = Math.PI / 2; m.position.set(x, y, (z0 + z1) / 2); return m; };
+const lathe = (prof, mat, parent, ph0 = 0, phL = Math.PI * 2, seg = 96) => mesh(new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), seg, ph0, phL), mat, parent);
+function gradTex(stops, w = 4, h = 512) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, h);
+  stops.forEach(([o, col]) => gr.addColorStop(o, col)); g.fillStyle = gr; g.fillRect(0, 0, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const { RD, RO, C, LA, LR, AR, ROL, RR, XF, XFI, XRI, XRO, YC, RCH, PT } = G;
+const ZP = 40;                                        // plane of lever, rod and chamber axis
+
+// ===================== wheel end (drum + hub rotate) =====================
+const WHEEL = new THREE.Group(); scene.add(WHEEL);    // rotates about z with the drum angle
+// drum: open toward the camera (inboard side), braking surface inside
+lathe([[RD, 0], [RO - 3, 0], [RO, -3], [RO, -18], [RO + 5, -22], [RO + 5, -34], [RO, -38], [RO, -96], [70, -96], [70, -100]], M.iron, WHEEL).rotation.x = Math.PI / 2;
+lathe([[RD, -94], [RD, 0]], M.ironIn, WHEEL).rotation.x = Math.PI / 2;
+for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const b = cylZ(6.5, -2, 4, M.steel, WHEEL, Math.cos(a) * 211, Math.sin(a) * 211, 6); }
+{ const mk = mesh(new THREE.BoxGeometry(18, 8, 3), M.band, WHEEL); mk.position.set(0, 211, 2.5); }          // white mark on the drum lip
+// hub with 10 wheel studs
+cylZ(78, -96, -46, M.iron, WHEEL); cylZ(60, -46, -30, M.machined, WHEEL);
+for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; cylZ(7, -50, -24, M.steel, WHEEL, Math.cos(a) * 66, Math.sin(a) * 66, 12); const nut = cylZ(10, -50, -40, M.chrome, WHEEL, Math.cos(a) * 66, Math.sin(a) * 66, 6); }
+// tyre + steel disc wheel behind the drum
+const TYRE = new THREE.Group(); WHEEL.add(TYRE); TYRE.position.z = -250;
+{ const ty = mesh(new THREE.TorusGeometry(405, 112, 28, 120), M.rubber, TYRE); ty.scale.z = 1.25;
+  for (let i = 0; i < 60; i++) { const a = i * Math.PI / 30; const tb = mesh(new K.RBox(12, 30, 240, 2, 4), M.rubber, TYRE); tb.position.set(Math.cos(a) * 514, Math.sin(a) * 514, 0); tb.rotation.z = a; }
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; const lb = mesh(new K.RBox(60, 14, 8, 2, 2), M.rubber, TYRE); lb.position.set(Math.cos(a) * 430, Math.sin(a) * 430, 138); lb.rotation.z = a + Math.PI / 2; }
+  lathe([[0.1, 40], [150, 40], [230, 10], [292, 10], [300, 30], [300, -60], [0.1, -60]], M.rim, TYRE).rotation.x = Math.PI / 2;
+  for (let i = 0; i < 10; i++) { const a = (i + 0.5) * Math.PI / 5; const hh = mesh(new THREE.CircleGeometry(26, 24), M.back, TYRE); hh.position.set(Math.cos(a) * 205, Math.sin(a) * 205, 41); } }
+// ===================== fixed brake parts =====================
+const FIX = new THREE.Group(); scene.add(FIX);
+mesh(new THREE.CircleGeometry(190, 96), M.back, FIX).position.z = -92;             // backing plate (spider) behind the shoes
+cylZ(9, -88, -6, M.steel, FIX, AR[0], AR[1]); cylZ(9, -88, -6, M.steel, FIX, -AR[0], AR[1]);   // anchor pins
+cylZ(13, -88, -6, M.iron, FIX, C[0], C[1] + 0, 32).visible = false;
+// shoes
+function shoeMesh(sign) { const g = new THREE.Group(); const w = shapeOf(G.web.map(([x, y]) => [sign * x, y]));
+  for (const h of G.webHoles) { const p = new THREE.Path(h.map(([x, y]) => new THREE.Vector2(sign * x, y))); w.holes.push(p); }
+  if (sign < 0) { /* mirrored outline is clockwise: three handles either */ }
+  ext(w, -62, -18, M.web, g, 1.0, 8);
+  ext(shapeOf(G.lining.map(([x, y]) => [sign * x, y])), -64, -16, M.lining, g, 0.8, 8);
+  cylZ(RR, -60, -14, M.steel, g, sign * ROL[0], ROL[1], 32); cylZ(4, -64, -10, M.machined, g, sign * ROL[0], ROL[1], 16);
+  return g; }
+const SHR = new THREE.Group(); scene.add(SHR); SHR.position.set(AR[0], AR[1], 0); const SHRi = shoeMesh(1); SHR.add(SHRi); SHRi.position.set(-AR[0], -AR[1], 0);
+const SHL = new THREE.Group(); scene.add(SHL); SHL.position.set(-AR[0], AR[1], 0); const SHLi = shoeMesh(-1); SHL.add(SHLi); SHLi.position.set(AR[0], -AR[1], 0);
+const RET = K.spring(M.spring, { R: 7, wire: 2.2, turns: 16, len: 230 }); scene.add(RET); RET.rotation.z = -Math.PI / 2; RET.position.set(-115, 95, -45);
+// S-cam + camshaft (rotate about C)
+const CAM = new THREE.Group(); scene.add(CAM); CAM.position.set(C[0], C[1], 0);
+ext(shapeOf(G.cam.map(([x, y]) => [x - C[0], y - C[1]])), -62, -12, M.cam, CAM, 1.0, 4);
+cylZ(12, -66, 56, M.machined, CAM, 0, 0, 32);
+// slack adjuster (lever), rotates with the camshaft
+const LEV = new THREE.Group(); CAM.add(LEV);
+{ cylZ(25, ZP - 9, ZP + 9, M.lever, LEV, 0, 0, 40); cylZ(15, ZP - 8, ZP + 8, M.lever, LEV, 0, LA, 32);
+  ext(shapeOf([[-14, 8], [14, 8], [10, LA - 6], [-10, LA - 6]]), ZP - 7, ZP + 7, M.lever, LEV, 1.2, 4);
+  const nut = mesh(new THREE.CylinderGeometry(9, 9, 16, 6), M.steel, LEV); nut.rotation.z = Math.PI / 2; nut.position.set(16, 52, ZP); }
+// ===================== chamber (fixed, cut open in shot 1) =====================
+const CH = new THREE.Group(); scene.add(CH); CH.position.set(0, YC, ZP); CH.rotation.z = -Math.PI / 2;   // lathe axis (local y) -> world +x
+const CHP = [];   // parts rebuilt on setCut
+const OUT = [[0.1, XF], [78, XF], [90, XF + 4], [92, 172], [100, 173], [100, 181], [96, 183], [96, XRO - 12], [90, XRO - 2], [60, XRO + 2], [0.1, XRO + 2]];
+const INN = [[0.1, XFI], [88, XFI], [88, XRI], [0.1, XRI]];
+function setCut(deg) { for (const p of CHP) { CH.remove(p); p.geometry.dispose(); } CHP.length = 0;
+  const cut = deg * D2R, ph0 = cut / 2, phL = 2 * Math.PI - cut;
+  const add = (m) => { CHP.push(m); return m; };
+  add(lathe(OUT.map(([r, y]) => [r, y]), M.black, CH, ph0, phL));
+  add(lathe(INN, M.inner, CH, ph0, phL));
+  for (const [r0, y0] of [[100, 173]]) { add(lathe([[r0 + 0.5, y0 - 1], [r0 + 3, y0], [r0 + 3, y0 + 8], [r0 + 0.5, y0 + 9]], M.band, CH, ph0, phL)); }
+  add(lathe([[91, XF + 6], [94, XF + 7], [94, XF + 16], [91.5, XF + 17]], M.band, CH, ph0, phL));
+  if (deg > 0) { const sec = [...OUT, ...INN.slice().reverse()]; const pts = []; for (const [r, y] of OUT) pts.push([r, y]); pts.push([0.1, XRI]); pts.push([88, XRI]); pts.push([88, XFI]); pts.push([0.1, XFI]);
+    for (const ph of [ph0, ph0 + phL]) { const g = new THREE.Group(); CH.add(g); CHP.push(g); g.geometry = { dispose() {} }; g.rotation.y = ph - Math.PI / 2;
+      // wall section only (not the hollow middle): front wall, rear wall and the side wall as three shapes
+      const parts = [[[0.1, XF], [78, XF], [90, XF + 4], [91, XFI], [0.1, XFI]], [[88, XFI], [91, XFI], [92, 172], [100, 173], [100, 181], [96, 183], [96, XRO - 12], [90, XRI], [88, XRI]], [[0.1, XRI], [90, XRI], [90, XRO - 2], [60, XRO + 2], [0.1, XRO + 2]]];
+      for (const P of parts) { const m = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(P)), M.cut); g.add(m); } } } }
+setCut(0);
+// rod hole boss + air port + hose
+lathe([[10, XF - 6], [24, XF - 6], [26, XF], [10, XF]], M.black, CH);
+const PORT = V(XF + 26, YC + 92, ZP);
+{ const f = mesh(new THREE.CylinderGeometry(11, 11, 22, 6), M.brass, scene); f.position.copy(PORT).add(V(0, 10, 0));
+  const curve = new THREE.CatmullRomCurve3([V(PORT.x, PORT.y + 18, ZP), V(PORT.x - 4, PORT.y + 90, ZP + 10), V(PORT.x - 60, PORT.y + 180, ZP + 40), V(PORT.x - 180, PORT.y + 230, ZP + 60), V(PORT.x - 420, PORT.y + 260, ZP + 80)]);
+  mesh(new THREE.TubeGeometry(curve, 80, 9, 12), M.rubber, scene); }
+// moving inside: plate, spring, air pocket, rod
+const PLATE = new THREE.Group(); scene.add(PLATE);
+{ const p = mesh(new THREE.CylinderGeometry(86, 86, PT, 64), M.plate, PLATE); p.rotation.z = Math.PI / 2; p.position.x = PT / 2;
+  const rim = mesh(new THREE.TorusGeometry(85, 3.2, 10, 64), M.rubber, PLATE); rim.rotation.y = Math.PI / 2; rim.position.x = PT / 2;
+  const boss = mesh(new THREE.CylinderGeometry(22, 26, 14, 32), M.plate, PLATE); boss.rotation.z = Math.PI / 2; boss.position.x = -6; }
+const SPR = K.spring(M.spring, { R: 66, wire: 8.5, turns: 6.5, len: 160 }); scene.add(SPR); SPR.rotation.z = -Math.PI / 2;
+const AIRG = new THREE.Group(); scene.add(AIRG); AIRG.rotation.z = -Math.PI / 2;   // unit-length air pocket, scaled along its axis
+{ const a = lathe([[0.1, 0], [86.5, 0], [86.5, 1], [0.1, 1]], M.air, AIRG, Math.PI * 0.5, Math.PI); a.castShadow = false; a.receiveShadow = false;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(173, 1), M.air); f.position.set(0, 0.5, 0); AIRG.add(f); }
+const ROD = new THREE.Group(); scene.add(ROD);
+{ const r = mesh(new THREE.CylinderGeometry(8.5, 8.5, LR - 18, 24), M.chrome, ROD); r.rotation.z = Math.PI / 2; r.position.x = (LR + 18) / 2;
+  const yk = mesh(new K.RBox(34, 30, 32, 2, 4), M.steel, ROD); yk.position.x = 14; yk.material = M.steel;
+  const pn = mesh(new THREE.CylinderGeometry(5.5, 5.5, 46, 16), M.machined, ROD); pn.rotation.x = Math.PI / 2; }
+// outside-only parts: dust shield, axle tube, chamber bracket
+const OUTER = new THREE.Group(); scene.add(OUTER);
+lathe([[0.1, 6], [150, 6], [205, 2], [214, -6], [216, -10]], M.shield, OUTER).rotation.x = Math.PI / 2;
+cylZ(50, 6, 330, M.black, OUTER, 0, 0, 48); cylZ(80, 6, 40, M.black, OUTER, 0, 0, 48);
+{ const b = mesh(new K.RBox(60, 150, 20, 3, 5), M.black, OUTER); b.position.set(118, 135, 18); b.rotation.z = -0.25; }
+const BG = new THREE.Mesh(new THREE.PlaneGeometry(9000, 6000), new THREE.MeshBasicMaterial({ map: gradTex([[0, '#2c3542'], [0.5, '#171c23'], [1, '#0a0c10']]), toneMapped: false })); BG.position.set(0, 300, -1500); scene.add(BG);
+const ROAD = new THREE.Mesh(new THREE.PlaneGeometry(9000, 4000), phys({ color: 0x24272b, roughness: 0.95, metalness: 0, bumpMap: K.grainTex(3, 40), bumpScale: 1 })); ROAD.rotation.x = -Math.PI / 2; ROAD.position.set(0, -518, -300); scene.add(ROAD);
+S.shadowAll(scene); BG.castShadow = BG.receiveShadow = false;
+const RIG = K.lightRig(scene, V(80, 120, 0), 420, { key: 2.2, rim: 1.3, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.55));
+// ===================== kinematics =====================
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[6] !== b[6]) return a; return a.map((v, j) => v + (b[j] - v) * u); }
+const tipOf = (th) => [C[0] - LA * Math.sin(th * D2R), C[1] + LA * Math.cos(th * D2R)];
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const shake = (t, t0, amp) => { const u = t - t0; return (u > 0 && u < 0.32) ? amp * Math.exp(-u * 11) * Math.sin(u * 95) : 0; };
+let KK = null, cutNow = -1;
+function setScene(t) {
+  const k = KK = kin(t); const [_, th, uR, uL, dr, p, shot, contact] = k; const cut = shot === 1;
+  OUTER.visible = !cut; const cd = cut ? 180 : 0; if (cd !== cutNow) { setCut(cd); cutNow = cd; S.shadowAll(CH); }
+  WHEEL.rotation.z = -dr * D2R;                                                   // the wheel rolls clockwise in this view
+  SHR.rotation.z = -uR * D2R; SHL.rotation.z = uL * D2R;
+  CAM.rotation.z = th * D2R;
+  const tp = tipOf(th), xp = tp[0] + LR;
+  PLATE.position.set(xp, YC, ZP);
+  SPR.position.set(xp + PT, YC, ZP); SPR.setLength(XRI - (xp + PT));
+  AIRG.position.set(XFI, YC, ZP); AIRG.scale.set(1, Math.max(0.5, xp - XFI), 1);
+  ROD.position.set(tp[0], tp[1], ZP); ROD.rotation.z = Math.atan2(YC - tp[1], xp - tp[0]);
+  // return spring between the shoe webs (ends follow the shoes)
+  const pR = new THREE.Vector3(116, 95, 0).applyAxisAngle(V(0, 0, 1), 0); const rotP = (x, y, ax, ay, a) => [ax + (x - ax) * Math.cos(a) - (y - ay) * Math.sin(a), ay + (x - ax) * Math.sin(a) + (y - ay) * Math.cos(a)];
+  const eR = rotP(116, 95, AR[0], AR[1], -uR * D2R), eL = rotP(-116, 95, -AR[0], AR[1], uL * D2R);
+  RET.position.set(eL[0], eL[1], -45); RET.rotation.z = Math.atan2(eR[1] - eL[1], eR[0] - eL[0]) - Math.PI / 2; RET.setLength(Math.hypot(eR[0] - eL[0], eR[1] - eL[1]));
+  K.glow(SPR, cut && ((t > T.s1 + 0.4 && t < T.s3) || (t > T.s5 && t < T.s5 + 1.2)) ? 0.6 : 0, 0xffd21f);
+  K.glow(ROD, cut && t > T.s5 + 0.5 && t < T.s5 + 2.0 ? 0.7 : 0, 0x46c8ff);
+  K.glow(LEV, cut && t > T.s5 + 1.3 && t < T.s5 + 3.0 ? 0.6 : 0, 0x46c8ff);
+  K.glow(CAM.children[0], cut && t > T.s5 + 2.2 && t < T.s5 + 3.8 ? 0.6 : 0, 0x46c8ff);
+  const sh = shake(t, H.thud, 3.0) + shake(t, T.thud_real, 2.2) + shake(t, T.thud2, 1.6);
+  K.shoot(st, cut ? CAMC : CAME, t);
+  if (sh) { st.camera.position.x += sh; st.camera.position.y += sh * 0.6; st.camera.updateMatrixWorld(); }
+}
+// ===================== camera: [t, tx, ty, tz, dist, elev, azim] =====================
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const WIDE = [78, 205, 2560, 3, 0], CLOSE = [228, 268, 1430, 3, 0];
+const CAME = [ck(0, 40, 320, 2600, 8, 24), ck(T.cutIn, 45, 325, 2480, 8, 24), ck(T.back, 45, 325, 2480, 8, 24), ck(LOOP, 40, 320, 2600, 8, 24)];
+const CAMC = [ck(0, ...CLOSE), ck(T.s3 - 0.3, ...CLOSE), ck(T.s3 + 0.6, ...WIDE), ck(LOOP, ...WIDE)];
+// ===================== overlay =====================
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function line(g2, a, P, color, w = 9, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  for (const [c, ww] of [['rgba(0,0,0,0.85)', w + 7], [color, w]]) { g2.strokeStyle = c; g2.lineWidth = ww; g2.setLineDash(dash && ww === w ? dash : []); g2.beginPath(); P.forEach((q, i) => i ? g2.lineTo(...q) : g2.moveTo(...q)); g2.stroke(); } g2.restore(); }
+function arcArrow(g2, a, cx, cy, r, a0, a1, w, color) { if (a <= 0) return; const n = 40, P = []; for (let i = 0; i <= n; i++) { const u = a0 + (a1 - a0) * i / n; P.push([cx + r * Math.cos(u), cy - r * Math.sin(u)]); }
+  line(g2, a, P.slice(0, n - 3), color, w); const [x0, y0] = P[n - 4], [x1, y1] = P[n]; arrowC(g2, a, x0, y0, x1, y1, w, color); }
+function cross(g2, x, y, s = 34) { line(g2, 1, [[x - s, y - s], [x + s, y + s]], '#ff4a3d', 12); line(g2, 1, [[x - s, y + s], [x + s, y - s]], '#ff4a3d', 12); }
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function meter(g2, p, mark) { const x0 = 130, x1 = 900, y = 585, h = 34; g2.save();
+  g2.fillStyle = 'rgba(10,12,16,0.8)'; S.rrect(g2, x0 - 8, y - h / 2 - 8, x1 - x0 + 16, h + 16, 12); g2.fill();
+  const f = Math.max(0, Math.min(1, p / 120)); const gr = g2.createLinearGradient(x0, 0, x1, 0); gr.addColorStop(0, '#2f8fe0'); gr.addColorStop(1, '#6fd0ff');
+  g2.fillStyle = gr; S.rrect(g2, x0, y - h / 2, Math.max(6, (x1 - x0) * f), h, 8); g2.fill();
+  const xm = x0 + (x1 - x0) * 0.5; g2.strokeStyle = '#ffd21f'; g2.lineWidth = 6; g2.beginPath(); g2.moveTo(xm, y - h / 2 - 12); g2.lineTo(xm, y + h / 2 + 12); g2.stroke(); g2.restore();
+  S.outlined(g2, `AIR: ${Math.round(p)} PSI`, 270, 528, 50, '#6fd0ff');
+  if (mark) S.outlined(g2, 'HALF', xm + 30, 528, 46, '#ffd21f'); }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, th, uR, uL, dr, p, shot, contact] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.s5, T.ans, T.back]) K.TXT.flash(g2, 0.05 * Math.max(0, 1 - Math.abs(t - c) / 0.09));
+  for (const c of [H.thud, T.thud_real, T.thud2]) K.TXT.flash(g2, 0.08 * Math.max(0, 1 - Math.abs(t - c) / 0.08));
+  const chP = wp(230, YC + 40, ZP + 96), wc = wp(0, 0, 0), portP = wp(PORT.x, PORT.y + 60, ZP);
+  if (shot !== 1) {
+    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'THE AIR RUNS OUT.', 'WHY DO BRAKES GO ON?', 90);
+      if (t < H.thud) { K.TXT.circle(g2, 1, chP[0], chP[1], 150, [-230, 200]); arcArrow(g2, 1, wc[0], wc[1], 330, 120 * D2R, 60 * D2R, 22, '#ffffff'); }
+      if (t > H.pA - 0.05 && t < H.pB + 0.3) { arrowC(g2, 1, portP[0] + 10, portP[1] + 10, portP[0] + 120, portP[1] - 60, 22, '#6fd0ff'); S.outlined(g2, 'AIR OUT', portP[0] + 200, portP[1] + 20, 54, '#6fd0ff'); }
+      if (t > H.thud - 0.03) { big(g2, 'THUD!', '#ffffff', 1290, 84); big(g2, 'BRAKES ON', '#ffd21f', 1395, 76); }
+      if (t > H.thud + 0.7) S.tag(g2, 1, 'BRAKE CHAMBER', chP[0], chP[1], -40, -150, 50, '#ffffff'); }
+    else { if (t > T.refA) { arrowC(g2, 1, portP[0] + 120, portP[1] - 60, portP[0] + 10, portP[1] + 10, 22, '#6fd0ff'); S.outlined(g2, 'AIR BACK IN', portP[0] + 230, portP[1] + 20, 54, '#6fd0ff'); }
+      if (t > T.refB) { arcArrow(g2, 1, wc[0], wc[1], 330, 120 * D2R, 60 * D2R, 22, '#ffffff'); big(g2, 'BRAKES OFF', '#46ffd2', 1290, 70); } }
+  } else {
+    const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.s5), s5 = hard(t, T.s5, T.ans), an = hard(t, T.ans, T.back);
+    const tp = tipOf(th), xp = tp[0] + LR;
+    const sprP = wp(xp + PT + 80, YC + 66, ZP), plateP = wp(xp + PT / 2, YC, ZP + 86), airP = wp((XFI + xp) / 2, YC - 40, ZP + 80), rodP = wp(xp - 70, YC, ZP);
+    const levP = wp(tp[0] * 0.5, (C[1] + tp[1]) / 2, ZP + 9), camP = wp(-30 * Math.cos(th * D2R) + 0, C[1] - 28, -12), shoeP = wp(-150, 40, -16);
+    const gapA = Math.atan2(40, 192), gapC = wp(RD * Math.cos(gapA) - 4, RD * Math.sin(gapA), -16), gapC2 = wp(-RD * Math.cos(gapA) + 4, RD * Math.sin(gapA), -16);
+    if (t < T.s3 + 0.3) { if (t > T.s1 + 0.3) S.outlined(g2, 'CUT VIEW, SIMPLIFIED', S.CX, 1395, 48, '#c9d1db'); }
+    if (s1) { if (t > T.s1 + 0.5) S.tag(g2, 1, 'BIG SPRING', sprP[0], sprP[1], 40, -170, 58, '#ffd21f');
+      if (t > T.s1 + 1.2) S.tag(g2, 1, 'ROD', rodP[0], rodP[1], -60, 170, 52, '#ffffff'); }
+    if (s2 || s3 || s4 || s5 || an) meter(g2, p, s4 || s5);
+    if (s2) { const pl = wp(xp, YC, ZP), pr = wp(xp + PT, YC, ZP);
+      if (t > T.s2 + 0.3) { arrowC(g2, 1, pr[0] + 190, pr[1] - 120, pr[0] + 10, pr[1] - 120, 26, '#ffd21f'); S.outlined(g2, 'SPRING PUSHES', pr[0] + 150, pr[1] - 175, 50, '#ffd21f'); }
+      if (t > T.s2 + 1.6) { arrowC(g2, 1, pl[0] - 170, pl[1] + 120, pl[0] - 8, pl[1] + 120, 26, '#6fd0ff'); S.tag(g2, 1, 'AIR', airP[0], airP[1], -80, 190, 58, '#6fd0ff'); }
+      if (t > T.s2 + 2.4) big(g2, 'AIR HOLDS THE SPRING BACK', '#6fd0ff', 1290, 60); }
+    if (s3) { if (t > T.s3 + 0.7) { arcArrow(g2, 1, wc[0], wc[1], 300, 125 * D2R, 55 * D2R, 20, '#ffffff'); S.tag(g2, 1, 'SHOE', shoeP[0], shoeP[1], -20, 260, 52, '#c9d1db'); }
+      if (t > T.s3 + 1.2) { line(g2, 1, [gapC, [gapC[0] + 70, gapC[1] - 70]], '#46ffd2', 6); S.outlined(g2, 'GAP', gapC[0] + 120, gapC[1] - 80, 54, '#46ffd2'); }
+      if (t > T.s3 + 1.0) big(g2, 'AIR IN: BRAKES OFF', '#46ffd2', 1290, 64); }
+    if (s4) { arcArrow(g2, 1, wc[0], wc[1], 300, 125 * D2R, 55 * D2R, 20, '#ffffff');
+      if (t > T.leakA - 0.1) { const pb = wp(PORT.x, PORT.y + 20, ZP); arrowC(g2, 1, pb[0] - 12, pb[1], pb[0] - 120, pb[1] - 22, 22, '#6fd0ff'); S.outlined(g2, 'AIR OUT', pb[0] - 240, pb[1] + 30, 52, '#6fd0ff'); }
+      if (t > T.leakB - 0.4) big(g2, 'THE SPRING WINS', '#ffd21f', 1290, 66); }
+    if (s5) { const before = t < T.thud_real;
+      if (before) arcArrow(g2, 1, wc[0], wc[1], 300, 125 * D2R, 55 * D2R, 20, '#ffffff');
+      if (t > T.s5 + 0.5) S.tag(g2, 1, 'ROD', rodP[0], rodP[1], 10, 150, 52, '#46c8ff');
+      if (t > T.s5 + 1.3) S.tag(g2, 1, 'LEVER', levP[0], levP[1], -150, -60, 52, '#46c8ff');
+      if (t > T.s5 + 2.2) S.tag(g2, 1, 'CAM', camP[0], camP[1], -170, 40, 52, '#46c8ff');
+      if (t > T.s5 + 3.1 && before) { S.tag(g2, 1, 'SHOES', shoeP[0], shoeP[1], -20, 260, 52, '#ffd21f'); }
+      if (t > T.pushA && before) { const a = wp(xp + PT + 30, YC, ZP), b = wp(xp + PT - 5, YC, ZP); arrowC(g2, 1, a[0] + 130, a[1] - 110, a[0] - 20, a[1] - 110, 24, '#ffd21f'); }
+      if (before && t > T.s5 + 3.1) { line(g2, 1, [gapC, [gapC[0] + 70, gapC[1] - 70]], '#46ffd2', 6); S.outlined(g2, 'GAP', gapC[0] + 120, gapC[1] - 80, 54, '#46ffd2'); }
+      if (!before) { big(g2, 'THUD! WHEEL STOPS', '#ffd21f', 1290, 66); line(g2, 1, [gapC, [gapC[0] + 70, gapC[1] - 70]], '#ff4a3d', 6); S.outlined(g2, 'PRESSED', gapC[0] + 130, gapC[1] - 80, 52, '#ff4a3d'); cross(g2, wc[0] + 255, wc[1] - 190); } }
+    if (an) { const yy = 1300; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.84)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'AIR HOLDS THE BRAKES OFF.', S.CX, yy - 10, 60, '#6fd0ff'); S.outlined(g2, 'NO AIR: THE SPRING PUTS THEM ON.', S.CX, yy + 85, 54, '#ffd21f'); g2.restore();
+      if (t < T.thud2) arcArrow(g2, contact ? 0 : 1, wc[0], wc[1], 300, 125 * D2R, 55 * D2R, 20, '#ffffff'); }
+    K.TXT.step(g2, s1, 1, 'A BIG SPRING INSIDE', 62);
+    K.TXT.step(g2, s2, 2, 'AIR PUSHES BACK', 62);
+    K.TXT.step(g2, s3, 3, 'AIR IN: THE WHEEL TURNS', 60);
+    K.TXT.step(g2, s4, 4, 'AIR LEAKS OUT', 62);
+    K.TXT.step(g2, s5, 5, 'SPRING > ROD > LEVER > CAM', 58);
+  }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,47 @@
+[
+ {
+  "i": 0,
+  "text": "The truck loses its air, and...",
+  "dur": 1.515
+ },
+ {
+  "i": 1,
+  "text": "Thud! The brakes go on, all by themselves. Why?",
+  "dur": 2.368
+ },
+ {
+  "i": 2,
+  "text": "This brake chamber hides a big, strong spring.",
+  "dur": 2.155
+ },
+ {
+  "i": 3,
+  "text": "The spring wants to push the rod out. But air pushes back, and holds the spring in.",
+  "dur": 3.989
+ },
+ {
+  "i": 4,
+  "text": "So while there's air, the brakes stay off, and the wheel turns.",
+  "dur": 2.667
+ },
+ {
+  "i": 5,
+  "text": "Now the air leaks out. Below about half pressure, the spring wins.",
+  "dur": 3.264
+ },
+ {
+  "i": 6,
+  "text": "It pushes the rod out. The rod swings the lever, the lever turns the cam, and the cam spreads the shoes...",
+  "dur": 5.355
+ },
+ {
+  "i": 7,
+  "text": "Thud! They press on the drum, and the wheel stops.",
+  "dur": 2.432
+ },
+ {
+  "i": 8,
+  "text": "Air holds the brakes off. No air, and the spring puts them on.",
+  "dur": 3.2
+ }
+]
