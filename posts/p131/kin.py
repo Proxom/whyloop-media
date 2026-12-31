@@ -54,7 +54,7 @@ for _ in range(40):
     if clear(m, 0.0): lo = m
     else: hi = m
 A_C = lo; print('contact angle a_c = %.2f deg' % A_C)
-A_MAX = 72.0
+A_MAX = 60.0
 # ---------------- timeline from the voiceover ----------------
 vj = json.load(open('vo/vo.json')); D = [d['dur'] for d in vj]
 VO_AT = [0.10]
@@ -85,8 +85,7 @@ def a_of(t):
         if t < T['liftA']: return 0.0, 1, 1, T['crack']
         if t < T['crack']: return A_C * sm((t - T['liftA']) / (T['liftB'] - T['liftA'])), 1, 1, T['crack']
         if t < T['openA']: return A_C, 1, 1, T['crack']
-        if t < T['s5'] + 0.4: return A_C + (A_MAX - A_C) * sm((t - T['openA']) / (T['openB'] - T['openA'])), 1, 1, T['crack']
-        return A_MAX * (1 - sm((t - T['s5'] - 0.4) / 1.4)), 1, 1, T['crack']          # tab pushed back flat, the flap stays in
+        return A_C + (A_MAX - A_C) * sm((t - T['openA']) / (T['openB'] - T['openA'])), 1, 1, T['crack']
     if t < T['back']:                                        # payoff replay on a fresh can (outside view)
         rc = T['rA'] + 0.55
         if t < rc: return A_C * sm((t - T['rA']) / 0.55), 0, 2, rc
@@ -124,7 +123,7 @@ print('A_C %.2f, b max (cut view) %.1f deg, flap tip lowest y %.1f mm' % (A_C, b
 from shapely.geometry import LineString, Polygon as Pg
 from shapely.ops import unary_union
 def sm2(u): u = min(1, max(0, u)); return u * u * (3 - 2 * u)
-right = [(HX + (14 - HX) * i / 30, 3.0 + 4.4 * sm2(i / 30) ** 0.8) for i in range(31)]
+right = [(HX + (14 - HX) * i / 30, 5.4 + 2.0 * sm2(i / 30) ** 0.8) for i in range(31)]
 tip = [(14 + (PX1 - 14) * math.sin(math.radians(90 * i / 20)), 7.4 * math.cos(math.radians(90 * i / 20))) for i in range(1, 21)]
 half = right + tip
 flapO = Pg(half + [(x, -y) for x, y in reversed(half[:-1])]).buffer(0.4).buffer(-0.4)
@@ -136,7 +135,7 @@ cpts = [p for p in flapO.buffer(0.15).exterior.coords if p[0] > HX + 0.35]
 i0 = max(range(len(cpts)), key=lambda i: -cpts[i][0] if cpts[i][1] > 0 else -1e9)
 cpts = cpts[i0:] + cpts[:i0]
 if cpts[1][0] < cpts[0][0]: cpts = cpts[::-1]
-tabO = Pg([(TAIL, -6.3), (2.0, -6.3), (NOSE - 1.2, -4.7), (NOSE, -2.2), (NOSE, 2.2), (NOSE - 1.2, 4.7), (2.0, 6.3), (TAIL, 6.3)]).buffer(-1.2).buffer(1.2)
+tabO = Pg([(TAIL, -6.3), (0.5, -6.3), (2.0, -4.9), (NOSE - 1.2, -4.4), (NOSE, -2.2), (NOSE, 2.2), (NOSE - 1.2, 4.4), (2.0, 4.9), (0.5, 6.3), (TAIL, 6.3)]).buffer(-1.0).buffer(1.0)
 finger = box(-15.5, -4.3, -9.0, 4.3).buffer(-1.8).buffer(1.8)
 tholeO = unary_union([box(-6.6, -3.6, HX, 3.6).buffer(-1.0).buffer(1.0), box(-3, -3.6, HX, 3.6)])
 bodyO = tabO.difference(finger).difference(tholeO)
@@ -153,6 +152,20 @@ OUT = dict(flap=P2(flapO), hole=P2(holeO), crack=[[round(x, 3), round(y, 3)] for
            tongue=P2(tongueO), boss=P2(bossO), lidRing=LIDR, canBody=BODYR, secLid=secOf(LIDR) , secBody=secOf(BODYR),
            secFix=[P2(p) for p in (tongue, riv, boss, lid_l, lid_r)], secTab=[P2(translate(p, -PV[0], -PV[1])) for p in (tab_tail, tab_bar, tab_front)],
            secFlap=P2(translate(flap0, -HG[0], -HG[1])))
+
+# ---- 3D check: no point of the tab's bottom face goes below the lid top (y < 0) outside the opening (hole) ----
+from shapely.geometry import Point as Pt
+import numpy as np
+minx, mins, maxx, maxs = bodyO.bounds
+grid = [(x, z) for x in np.arange(minx, maxx, 0.25) for z in np.arange(mins, maxs, 0.25) if bodyO.contains(Pt(x, z))]
+worst3d = 0.0
+for r in rows[::4]:
+    a = math.radians(r[1]); bb = r[2]
+    for x, z in grid:
+        dx = x - PV[0]; wx = PV[0] + dx * math.cos(a); wy = PV[1] - dx * math.sin(a)
+        if wy < 0 and not holeO.contains(Pt(wx, z)) and math.hypot(wx, z) < RP: worst3d = max(worst3d, -wy)
+print('3D tab below lid outside opening: max depth %.3f mm' % worst3d)
+assert worst3d < 1e-6, 'tab passes through the lid beside the flap'
 G = dict(OUTL=OUT, LOOP=LOOP, T=T, HOOK=H, VO_AT=[round(v, 3) for v in VO_AT], FPS_K=FPS, A_C=A_C, A_MAX=A_MAX,
          LT=LT, TT=TT, TB=TB, TOP=TOP, HX=HX, RIV=RIV, TAIL=TAIL, NOSE=NOSE, PX1=PX1, RP=RP, PV=PV, HG=HG)
 json.dump(G, open('geom.json', 'w'), indent=1); json.dump(rows, open('kin.json', 'w'))
