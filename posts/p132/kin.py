@@ -6,7 +6,7 @@
 import json, math
 FPS = 120; DT = 1 / FPS
 P = 12.7
-TEETH = [12, 15, 18, 21, 24]; ZC = [9.6, 4.8, 0.0, -4.8, -9.6]
+TEETH = [12, 15, 18, 21, 24]; ZC = [19.2, 9.6, 0.0, -9.6, -19.2]
 REFF = [P * z / (2 * math.pi) for z in TEETH]           # chordal 'effective' radius: rollers land exactly one tooth apart
 vj = json.load(open('vo/vo.json')); D = [d['dur'] for d in vj]
 def sm(u): u = min(1, max(0, u)); return u * u * (3 - 2 * u)

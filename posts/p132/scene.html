@@ -1,0 +1,211 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p132 bike rear derailleur "CLICK THE SHIFTER. / WHY MUST YOU PEDAL?" (group V, track A). Built from kit/kit.js + chain.js. Units mm.
+// x forward, y up, z outboard (drive side). kin.json rows: [t, feed off, gz (guide wheel z), theta (cassette), epoch]
+import * as K from '/kit/kit.js';
+import * as C from './chain.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const PH = await (await fetch('phases.json')).json();
+const T = G.T, LOOP = G.LOOP, VO = G.VO_AT;
+const TL = C.makeTL(G, KN), INV = C.makeInv(KN);
+const st = K.makeKit({ fov: 30, bg: 0x101318, envIntensity: 1.15, near: 5, far: 6000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  cog: phys({ color: 0xc9ced5, metalness: 1, roughness: 0.26, roughnessMap: KM.machined.roughnessMap, envMapIntensity: 1.35 }),
+  cogDark: phys({ color: 0x9ea4ab, metalness: 1, roughness: 0.34, envMapIntensity: 1.2 }),
+  plate: phys({ color: 0x9aa1a9, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 }),
+  roller: phys({ color: 0xd9dde2, metalness: 1, roughness: 0.22, envMapIntensity: 1.4 }),
+  pulley: phys({ color: 0x17191c, metalness: 0, roughness: 0.45, clearcoat: 0.2 }),
+  cage: phys({ color: 0x2b2f35, metalness: 0.6, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.2 }),
+  cageSee: phys({ color: 0x3a4048, metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }),
+  body: phys({ color: 0x8c939b, metalness: 1, roughness: 0.42, roughnessMap: KM.alu.roughnessMap, envMapIntensity: 1.2 }),
+  dark: phys({ color: 0x1d2024, metalness: 0.3, roughness: 0.5 }),
+  frame: phys({ color: 0xb8261d, metalness: 0.1, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1 }),
+  chrome: KM.chrome, rubber: KM.rubber, steel: KM.steel,
+  spoke: phys({ color: 0x5d636a, metalness: 0.8, roughness: 0.45 }),
+  rim: phys({ color: 0x24272b, metalness: 0.7, roughness: 0.35 }),
+  cable: phys({ color: 0xe0e3e7, metalness: 1, roughness: 0.25 }),
+  housing: phys({ color: 0x141517, metalness: 0, roughness: 0.4, clearcoat: 0.6 }),
+};
+const v2 = (p) => new THREE.Vector2(p[0], p[1]);
+const mesh = (geo, mat, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
+function extrudeXY(pts, holes, z0, z1, mat, parent = scene, bev = 0.2) {
+  const sh = new THREE.Shape(pts.map(v2)); for (const h of holes) sh.holes.push(new THREE.Path(h.map(v2)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.05, z1 - z0 - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.9, bevelSegments: 2, curveSegments: 12 });
+  g.translate(0, 0, z0 + bev); return mesh(g, mat, parent); }
+const circ = (cx, cy, r, n = 40, rev = false) => { const a = []; for (let i = 0; i < n; i++) { const t = (rev ? -1 : 1) * i / n * 2 * Math.PI; a.push([cx + r * Math.cos(t), cy + r * Math.sin(t)]); } return a; };
+// ===================== cassette (5 cogs on one freehub) =====================
+const CAS = new THREE.Group(); scene.add(CAS); const COGS = [];
+for (let c = 0; c < 5; c++) {
+  const z = C.TEETH[c], n = z * 24, pts = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; const r = C.toothR(c, a); pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+  const holes = [circ(0, 0, 17.6, 48, true)];
+  if (C.RC[c] > 34) { const k = 5, rr = (C.RC[c] - 5 + 21) / 2, hr = Math.min(6.5, (C.RC[c] - 5 - 21) / 2); for (let j = 0; j < k; j++) { const a = j / k * 2 * Math.PI + 0.3; holes.push(circ(rr * Math.cos(a), rr * Math.sin(a), hr, 24, true)); } }
+  const g = new THREE.Group(); CAS.add(g); extrudeXY(pts, holes, C.ZC[c] - C.COGW / 2, C.ZC[c] + C.COGW / 2, c % 2 ? M.cogDark : M.cog, g, 0.25); COGS.push(g);
+}
+{ const fh = mesh(new THREE.CylinderGeometry(17.8, 17.8, 26, 48), M.dark); fh.rotation.x = Math.PI / 2; fh.position.z = 0; fh.scale.y = 1.62; }            // freehub body
+{ const lr = mesh(new THREE.CylinderGeometry(16.5, 16.5, 2.2, 48), M.chrome); lr.rotation.x = Math.PI / 2; lr.position.z = 21.4; }       // lockring
+// ===================== wheel (context) =====================
+const WH = new THREE.Group(); scene.add(WH);
+{ const hub = mesh(new THREE.LatheGeometry([[0.1, -72], [16, -72], [18, -68], [28, -66], [28, -64], [15, -60], [14, -26], [28, -22], [28, -20], [17, -17], [16, -13]].map(p => v2(p)), 48), M.body, WH); hub.rotation.set(Math.PI / 2, 0, 0); hub.position.z = -12; }
+const RIMR = 300, ZW = -55;
+{ const t = mesh(new THREE.TorusGeometry(322, 17, 20, 160), M.rubber, WH); t.position.z = ZW; const r = mesh(new THREE.TorusGeometry(300, 9, 12, 160), M.rim, WH); r.position.z = ZW; r.scale.set(1, 1, 1.6); }
+for (let i = 0; i < 28; i++) { const side = i % 2 ? -78 : -33, a0 = i / 28 * 2 * Math.PI, a1 = a0 + (i % 4 < 2 ? 0.45 : -0.45);
+  const p0 = V(27 * Math.cos(a0), 27 * Math.sin(a0), side), p1 = V(RIMR * Math.cos(a1), RIMR * Math.sin(a1), ZW); const d = p1.clone().sub(p0);
+  const s = mesh(new THREE.CylinderGeometry(1.0, 1.0, d.length(), 6), M.spoke, WH); s.position.copy(p0).addScaledVector(d, 0.5); s.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); }
+{ const ax = mesh(new THREE.CylinderGeometry(6, 6, 110, 24), M.chrome); ax.rotation.x = Math.PI / 2; ax.position.z = -22; ax.scale.y = 1.25; }
+// frame: dropout, chainstay, seatstay
+{ extrudeXY(circ(0, 0, 14, 40).concat([]), [], 30, 34, M.frame, scene, 0.6);
+  const tube = (a, b, r, mat = M.frame) => { const d = b.clone().sub(a); const m = mesh(new THREE.CylinderGeometry(r, r * 1.08, d.length(), 28), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.clone().normalize()); return m; };
+  tube(V(6, 6, 33), V(430, -40, 46), 8.5); tube(V(2, 10, 33), V(300, 520, 42), 7.5); }
+// ===================== derailleur =====================
+const DR = new THREE.Group(); scene.add(DR);
+const rbox = (w, h, d, r, mat, parent) => mesh(new K.RBox(w, h, d, 3, r), mat, parent);
+const hanger = extrudeXY([[-6, 4], [6, 4], [4, -30], [-2, -46], [-14, -46], [-12, -30]], [], 27.5, 30, M.dark, scene, 0.5);
+const BK = rbox(14, 26, 14, 2.5, M.body, scene); BK.position.set(C.BX, C.BY, (C.BZO + C.BZI) / 2);
+const LNK = [rbox(C.LINK + 6, 12, 2.6, 1.0, M.body, scene), rbox(C.LINK + 6, 12, 2.6, 1.0, M.body, scene)];
+const PK = new THREE.Group(); scene.add(PK);
+{ const b = rbox(14, 30, 12, 2.5, M.body, PK); b.position.set(0, -6, 0); }
+const CAGE = new THREE.Group(); scene.add(CAGE);
+function hull2(a, ra, b, rb, n = 40) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), s = Math.asin((ra - rb) / d); const P = [];
+  for (let i = 0; i <= n; i++) { const t = ang + Math.PI / 2 + s + i / n * (Math.PI - 2 * s); P.push([a[0] + ra * Math.cos(t), a[1] + ra * Math.sin(t)]); }
+  for (let i = 0; i <= n; i++) { const t = ang - Math.PI / 2 + s + i / n * (Math.PI + 2 * s) - Math.PI - 2 * s + Math.PI + 2 * s; const tt = ang - Math.PI / 2 - s + i / n * (Math.PI + 2 * s) - Math.PI; P.push([b[0] + rb * Math.cos(tt + Math.PI), b[1] + rb * Math.sin(tt + Math.PI)]); }
+  return P; }
+{ const P = hull2(C.GC, 15, C.TC, 15); const op = extrudeXY(P, [], 4.6, 6.8, M.cageSee, CAGE, 0.5); op.castShadow = false; extrudeXY(hull2(C.GC, 12, C.TC, 12), [], -6.6, -4.6, M.cage, CAGE, 0.5);
+  for (const W of [C.GC, C.TC]) { const bo = mesh(new THREE.CylinderGeometry(4.5, 4.5, 15.5, 24), M.chrome, CAGE); bo.rotation.x = Math.PI / 2; bo.position.set(W[0], W[1], 0.1); } }
+const PULS = [];
+for (const W of [C.GC, C.TC]) { const n = C.PT * 24, pts = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; const r = C.pulleyR(a); pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+  const g = new THREE.Group(); CAGE.add(g); g.position.set(W[0], W[1], 0); extrudeXY(pts, [circ(0, 0, 4.4, 24, true)], -1.1, 1.1, M.pulley, g, 0.3);
+  const hubp = mesh(new THREE.CylinderGeometry(9, 9, 5.5, 32), M.pulley, g); hubp.rotation.x = Math.PI / 2; PULS.push(g); }
+// cable: housing from the front into the stop on the B-knuckle, inner cable across to the anchor on the outer link
+const HOUSE = (() => { const pts = [V(160, -12, 30), V(70, -30, 24), V(18, -44, 14), V(C.BX + 4, C.BY, C.BZI - 1)]; const cur = new THREE.CatmullRomCurve3(pts); return mesh(new THREE.TubeGeometry(cur, 60, 2.6, 12), M.housing); })();
+const CAB = mesh(new THREE.CylinderGeometry(0.75, 0.75, 1, 8), M.cable);
+// ===================== chain (instanced) =====================
+const NMAX = 140;
+function plateShape() { const P = [], rr = 4.6, w = 3.5, h = C.P / 2; const N = 48;
+  const half = (x) => { const a = Math.abs(x) <= h ? w : 0; const c1 = rr * rr - (x - h) ** 2, c2 = rr * rr - (x + h) ** 2; return Math.max(a, c1 > 0 ? Math.sqrt(c1) : 0, c2 > 0 ? Math.sqrt(c2) : 0); };
+  for (let i = 0; i <= N; i++) { const x = -h - rr + (2 * h + 2 * rr) * i / N; P.push([x, Math.max(0.2, half(x))]); }
+  for (let i = N; i >= 0; i--) { const x = -h - rr + (2 * h + 2 * rr) * i / N; P.push([x, -Math.max(0.2, half(x))]); } return P; }
+const PLG = new THREE.ExtrudeGeometry(new THREE.Shape(plateShape().map(v2)), { depth: 0.6, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 1, curveSegments: 6 }); PLG.translate(0, 0, -0.42);
+const PLGo = PLG.clone();
+const RLG = new THREE.CylinderGeometry(C.ROLLER, C.ROLLER, 2.3, 18); RLG.rotateX(Math.PI / 2);
+const PNG_ = new THREE.CylinderGeometry(1.7, 1.7, 7.0, 10); PNG_.rotateX(Math.PI / 2);
+const mkI = (g, m, n) => { const im = new THREE.InstancedMesh(g, m.clone(), n); im.castShadow = im.receiveShadow = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; scene.add(im); return im; };
+const IR = mkI(RLG, M.roller, NMAX), IPN = mkI(PNG_, M.roller, NMAX), IPI = mkI(PLG, M.plate, NMAX * 2), IPO = mkI(PLGo, M.plate, NMAX * 2);
+const white = new THREE.Color(1, 1, 1), HILITE = new THREE.Color(0xffb21f);
+for (const im of [IPI, IPO]) for (let i = 0; i < im.count; i++) im.setColorAt(i, white);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _p = new THREE.Vector3();
+let LINKS = [];
+function placeChain(r, hiOn) {
+  const R = C.rollers(G, r, INV); LINKS = R; let nR = 0, nI = 0, nO = 0;
+  for (let j = 0; j < R.length && nR < NMAX; j++) { const q = R[j];
+    _m.makeTranslation(q.x, q.y, q.z); IR.setMatrixAt(nR, _m); IPN.setMatrixAt(nR, _m); nR++;
+    if (j + 1 >= R.length) continue; const q2 = R[j + 1];
+    const e1 = V(q2.x - q.x, q2.y - q.y, q2.z - q.z).normalize(), e3 = V(0, 0, 1).addScaledVector(e1, -e1.z).normalize(), e2 = e3.clone().cross(e1);
+    const basis = new THREE.Matrix4().makeBasis(e1, e2, e3); _q.setFromRotationMatrix(basis);
+    const mid = V((q.x + q2.x) / 2, (q.y + q2.y) / 2, (q.z + q2.z) / 2); const inner = (q.g % 2) === 0; const lit = hiOn && q2.c > 1.98 && q.c > 1.98;
+    for (const sd of [-1, 1]) { const off = inner ? 1.62 : 2.55; _p.copy(mid).addScaledVector(e3, sd * off); _m.compose(_p, _q, _s);
+      if (inner) { IPI.setMatrixAt(nI, _m); IPI.setColorAt(nI, lit ? HILITE : white); nI++; } else { IPO.setMatrixAt(nO, _m); IPO.setColorAt(nO, lit ? HILITE : white); nO++; } } }
+  IR.count = nR; IPN.count = nR; IPI.count = nI; IPO.count = nO;
+  for (const im of [IR, IPN, IPI, IPO]) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+}
+// ===================== studio =====================
+K.backdrop(scene, { floorY: -339, R: 500, h: 2400, width: 5000, zFront: 900, zBack: -700 });
+S.shadowAll(scene);
+const RIG = K.lightRig(scene, V(-10, -60, 0), 130, { key: 2.3, rim: 1.5, fill: 0.6 }); RIG.key.shadow.bias = -0.0004;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.55));
+// ===================== per frame =====================
+let RR = null, PA = null;
+function setScene(t) {
+  const r = RR = TL.row(t); const [_, off, gz, th, ep] = r;
+  for (let c = 0; c < 5; c++) COGS[c].rotation.z = th + (PH[ep + ':' + c] || 0);
+  const pa = PA = C.para(gz);
+  // links: from B pins (BX, zB) to P pins (px, zP), along -x
+  for (const [i, zb, zp] of [[0, C.BZO, pa.pzo], [1, C.BZI, pa.pzi]]) { const L = LNK[i]; const a = V(C.BX, C.BY, zb), b = V(pa.px, C.BY, zp); const d = b.clone().sub(a);
+    L.position.copy(a).addScaledVector(d, 0.5); L.rotation.set(0, Math.atan2(-d.z, d.x), 0); }
+  PK.position.set(pa.px, C.BY, (pa.pzo + pa.pzi) / 2);
+  CAGE.position.set(0, 0, gz);
+  PULS[0].rotation.z = off / C.REFFP; PULS[1].rotation.z = -off / C.REFFP;
+  // inner cable: stop on the B-knuckle (inner side) -> anchor near the P pin of the outer link
+  const a = V(C.BX + 3, C.BY + 2, C.BZI - 1), b = V(pa.px + 5, C.BY + 2, pa.pzo); const d = b.clone().sub(a); CAB.position.copy(a).addScaledVector(d, 0.5); CAB.scale.set(1, d.length(), 1); CAB.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  placeChain(r, t > T.go && t < T.ans + 0.3);
+  K.glow(COGS[2], t > T.s2 + 0.3 && t < T.ans ? 0.55 : 0, 0x46c8ff);
+  K.glow(CAGE, t > T.s1 + 0.2 && t < T.s2 - 0.2 && t > VO[2] ? 0.5 : 0, 0xffb21f);
+  K.shoot(st, CAMK, t);
+}
+// ===================== camera: [t, tx, ty, tz, dist, elev, azim] =====================
+const ck = (t, x, y, z, dist, el, az) => [t, x, y, z, dist, el, az];
+const HERO = [-8, -6, 0, 650, 10, -26];
+const MID = [-18, -58, 4, 380, 12, -46];
+const MAC = [-22, -34, 4, 330, 12, -44];
+const CAMK = [ck(0, ...HERO), ck(T.cutIn - 0.01, -10, -10, 0, 620, 10, -28), ck(T.cutIn, ...HERO), ck(VO[2] - 0.3, ...HERO), ck(T.s2, ...MID), ck(T.s3, ...MID), ck(T.go + 0.2, ...MAC), ck(T.ans - 0.01, ...MAC), ck(T.ans, ...HERO), ck(LOOP, ...HERO)];
+// ===================== overlay =====================
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function line(g2, a, P, color, w = 9, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  for (const [c, ww] of [['rgba(0,0,0,0.85)', w + 7], [color, w]]) { g2.strokeStyle = c; g2.lineWidth = ww; g2.setLineDash(dash && ww === w ? dash : []); g2.beginPath(); P.forEach((q, i) => i ? g2.lineTo(...q) : g2.moveTo(...q)); g2.stroke(); } g2.restore(); }
+function ring(g2, x, y, r, color) { g2.save(); g2.lineWidth = 11; g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.lineWidth = 6; g2.strokeStyle = color; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.restore(); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+function entryPt(c) { const p = C.xyAt(c, C.PATHS[c].sE); return [p.x, p.y, C.ZC[c]]; }
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const r = RR || TL.row(t); const [_, off, gz, th, ep] = r;
+  for (const c of [T.cutIn, T.ans]) K.TXT.flash(g2, 0.05 * Math.max(0, 1 - Math.abs(t - c) / 0.09));
+  const gP = wp(C.GC[0], C.GC[1], gz);
+  if (t < T.cutIn) {
+    K.TXT.hook(g2, 1, 'CLICK THE SHIFTER.', 'WHY MUST YOU PEDAL?', 88);
+    if (t < 1.4) { const gq = wp(C.GC[0], C.GC[1] - 6, gz); K.TXT.circle(g2, 1, gq[0], gq[1], 80, [-210, 200]); }
+    if (t > 1.0) big(g2, 'PEDAL → IT SHIFTS', '#ffd21f', 1395, 66);
+  } else if (t >= T.ans) {
+    if (t < T.back) { const yy = 520; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.84)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'IT ONLY STEERS.', S.CX, yy - 10, 70, '#ffffff'); S.outlined(g2, 'PEDALING SHIFTS IT.', S.CX, yy + 85, 70, '#ffd21f'); g2.restore(); }
+  } else {
+    const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.ans);
+    const cog1 = wp(-C.RC[1] * 0.55, C.RC[1] * 0.83, C.ZC[1]);
+    const top = LINKS.find(q => q.kind === 'top' && q.x > 35 && q.x < 80); const chainP = top ? wp(top.x, top.y, top.z) : wp(50, 30, 3);
+    if (s1) {
+      if (t > VO[1] + 0.2) { const cl = wp(-C.RC[1] - 1, -6, C.ZC[1]); S.tag(g2, 1, 'COG', cl[0], cl[1], -170, 150, 56, '#ffffff'); }
+      if (t > VO[1] + 0.8) S.tag(g2, 1, 'CHAIN', chainP[0], chainP[1], 60, -170, 56, '#ffffff');
+      if (t > VO[2] + 0.6) S.tag(g2, 1, 'GUIDE WHEEL', gP[0], gP[1], -200, 190, 54, '#ffd21f');
+      if (t > VO[2] + 1.6) { const pk = wp(PA.px, C.BY - 6, (PA.pzo + PA.pzi) / 2); S.tag(g2, 1, 'DERAILLEUR', pk[0], pk[1], 150, -220, 54, '#ffffff'); }
+    }
+    if (s2) {
+      const hs = wp(40, -34, 22), he = wp(12, -45, 14);
+      if (t > T.click - 0.3 && t < T.clickB + 0.6) { const x1 = Math.min(he[0] + 20, 860), y1 = he[1] - 10, x0 = Math.min(x1 + 190, 900), y0 = y1 - 150; arrowC(g2, 1, x0, y0, x1, y1, 22, '#6fd0ff'); S.outlined(g2, 'CABLE PULLS', Math.min(x0 - 40, 760), y0 - 50, 52, '#6fd0ff'); }
+      if (t > T.click) { const o = wp(C.GC[0], C.GC[1], C.ZC[1]), pr = (z) => wp(C.GC[0], C.GC[1] - 34, z); const a = pr(C.ZC[1]), b = pr(gz);
+        g2.save(); g2.setLineDash([14, 10]); ring(g2, o[0], o[1], 62, 'rgba(255,255,255,0.85)'); g2.restore(); S.outlined(g2, 'WAS HERE', o[0] - 150, o[1] + 20, 44, '#ffffff');
+        if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 20) arrowC(g2, 1, a[0], a[1] + 40, b[0], b[1] + 40, 20, '#ffd21f'); }
+      if (t < T.s2 + 3.5) S.outlined(g2, 'COGS DRAWN WIDER APART', S.CX, 1395, 46, '#c9d1db');
+      if (t > T.clickB - 0.2) { const c2 = wp(-C.RC[2] * 0.2, -C.RC[2] * 0.98, C.ZC[2]); S.tag(g2, 1, 'BIGGER COG', c2[0], c2[1], 170, 60, 52, '#6fd0ff'); }
+      if (t > VO[4] + 0.2) { const m = LINKS.find(q => q.kind === 'GC'); if (m) { const mp = wp(m.x, m.y, m.z); S.tag(g2, 1, 'AT AN ANGLE', mp[0], mp[1], -230, 40, 52, '#ffd21f'); }
+        big(g2, 'PEDALS STILL: NO SHIFT', '#ffffff', 1300, 60); }
+    }
+    if (s3) {
+      const e = entryPt(2), ep2 = wp(e[0], e[1], e[2]);
+      if (t > T.go) { ring(g2, ep2[0], ep2[1], 60, '#ffb21f'); }
+      if (t > VO[6] + 0.3) S.tag(g2, 1, 'CAUGHT, LINK BY LINK', ep2[0] - 40, ep2[1] + 40, -60, 330, 52, '#ffd21f');
+      if (t > T.go) big(g2, 'PEDALING', '#ffffff', 1395, 62);
+    }
+    K.TXT.step(g2, s1, 1, 'CHAIN ON ONE COG', 62);
+    K.TXT.step(g2, s2, 2, 'CABLE PULLS IT OVER', 62);
+    K.TXT.step(g2, s3, 3, 'PEDAL: TEETH CATCH IT', 62);
+  }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>

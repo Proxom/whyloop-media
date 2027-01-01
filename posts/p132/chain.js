@@ -2,7 +2,7 @@
 // Side view: x forward, y up, z outboard. Chain travel: bottom run (from the chainring) -> tension wheel (cw) -> guide wheel (ccw)
 // -> cog (cw, with the wheel) -> top run (to the chainring). On arcs, links are spaced by angle 2*pi/z (chordal), so rollers sit in valleys.
 export const P = 12.7, ROLLER = 3.9, RV = 4.0, TIPH = 3.4, COGW = 1.8;
-export const TEETH = [12, 15, 18, 21, 24], ZC = [9.6, 4.8, 0.0, -4.8, -9.6];
+export const TEETH = [12, 15, 18, 21, 24], ZC = [19.2, 9.6, 0.0, -9.6, -19.2];   // cogs drawn twice as far apart as real (4.8 mm) so the sideways move reads
 export const RC = TEETH.map(z => P / (2 * Math.sin(Math.PI / z)));
 export const REFF = TEETH.map(z => P * z / (2 * Math.PI));
 export const TIP = RC.map(r => r + TIPH);
@@ -59,9 +59,10 @@ export function zAt(c, s, gz, p) {
   if (p.kind === 'bottom') return ZRING + (gz - ZRING) * Math.min(1, Math.max(0, p.f));
   if (p.kind === 'T' || p.kind === 'TG' || p.kind === 'G') return gz;
   if (p.kind === 'cog') return ZC[c];
-  if (p.kind === 'top') return ZC[c] + (ZRING - ZC[c]) * Math.min(1, p.f * 1.4);
+  if (p.kind === 'top') { const q = PATHS[c].seg[6]; let f0 = 0; for (let i = 0; i <= 80; i++) { const u = i / 80, x = q.a[0] + (q.b[0] - q.a[0]) * u, y = q.a[1] + (q.b[1] - q.a[1]) * u; if (Math.hypot(x, y) - PLH - 0.6 > TIP[c]) { f0 = u; break; } }
+    return ZC[c] + (ZRING - ZC[c]) * Math.min(1, Math.max(0, (p.f - f0) * 1.5)); }
   // the chain is already lined up with its cog before its plates reach the tooth ring (lateral flex of the chain)
-  const q = PATHS[c].seg[4]; let fe = 1; for (let i = 0; i <= 50; i++) { const u = i / 50, x = q.a[0] + (q.b[0] - q.a[0]) * u, y = q.a[1] + (q.b[1] - q.a[1]) * u; if (Math.hypot(x, y) - PLH - 0.6 <= TIP[c]) { fe = Math.max(0.05, u); break; } }
+  const q = PATHS[c].seg[4]; let fe = 1; for (let i = 0; i <= 50; i++) { const u = i / 50, x = q.a[0] + (q.b[0] - q.a[0]) * u, y = q.a[1] + (q.b[1] - q.a[1]) * u; if (Math.hypot(x, y) - PLH - 2.5 <= TIP[c]) { fe = Math.max(0.05, u); break; } }
   let z = gz + (ZC[c] - gz) * Math.min(1, p.f / fe); const r = Math.hypot(p.x, p.y);
   for (let k = 0; k < 5; k++) { if (k === c) continue; if (r - PLH - 2.5 < TIP[k] && Math.abs(z - ZC[k]) < CLR) z = ZC[k] + Math.sign(ZC[c] - ZC[k]) * CLR; }
   return z;
