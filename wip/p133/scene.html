@@ -1,0 +1,192 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Anton'; src: url('/tools/render/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2') format('woff2'); }
+html,body{margin:0;background:#000;overflow:hidden} canvas{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/tools/render/node_modules/three/build/three.module.js","three/addons/":"/tools/render/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// p133 self-inking stamp "INK PAD ON TOP. / HOW DOES IT PRINT?" (group E, track A). Built from kit/kit.js. Units mm.
+// Side plane x-y, axle along z, paper at y = 0. Shot 0: outside 3/4 view. Shot 1: cut view (z > 0 clipped, cut faces red at z = 0),
+// looking at the far end wall (z = -22) with the straight axle slot and the curved track.
+// kin.json rows: [t, s (handle stroke), theta (deg), shot, lift, ink, paper]
+import * as K from '/kit/kit.js';
+const { THREE, S } = K;
+const G = await (await fetch('geom.json')).json();
+const KN = await (await fetch('kin.json')).json();
+const T = G.T, H = G.HOOK, LOOP = G.LOOP, D2R = Math.PI / 180;
+const st = K.makeKit({ fov: 30, bg: 0x101318, envIntensity: 1.1, near: 2, far: 4000 });
+const { scene } = st;
+const phys = (o) => new THREE.MeshPhysicalMaterial(o);
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+const KM = K.materials();
+const M = {
+  shell: phys({ color: 0x1c1e23, metalness: 0, roughness: 0.38, roughnessMap: KM.plastic.roughnessMap, clearcoat: 0.35, clearcoatRoughness: 0.3 }),
+  frameGlass: phys({ color: 0x8fb4d8, metalness: 0, roughness: 0.08, transparent: true, opacity: 0.34, envMapIntensity: 1.5, depthWrite: false, side: THREE.DoubleSide, clearcoat: 1 }),
+  wallSolid: phys({ color: 0xaab8c8, metalness: 0, roughness: 0.42, clearcoat: 0.3 }),
+  frameSolid: phys({ color: 0x7f97b0, metalness: 0, roughness: 0.4, clearcoat: 0.3 }),
+  mount: phys({ color: 0x6c7683, metalness: 0.1, roughness: 0.45 }),
+  rubber: phys({ color: 0xa8101f, metalness: 0, roughness: 0.62 }),
+  pad: phys({ color: 0x2c0a1c, metalness: 0, roughness: 0.9 }),
+  padTray: phys({ color: 0x24272d, metalness: 0, roughness: 0.5 }),
+  steel: KM.steel, peg: phys({ color: 0xffc21f, metalness: 0.3, roughness: 0.3, emissive: 0x3a2800, emissiveIntensity: 0.6 }),
+  paper: phys({ color: 0xf3f1ea, metalness: 0, roughness: 0.85 }),
+  cut: KM.cut, cutPad: phys({ color: 0x220c1a, metalness: 0, roughness: 0.8, side: THREE.DoubleSide }), cutPlate: phys({ color: 0x3f8fe0, metalness: 0, roughness: 0.5, side: THREE.DoubleSide }), cutRub: phys({ color: 0xe0283a, metalness: 0, roughness: 0.6, side: THREE.DoubleSide }),
+  spring: KM.chrome,
+};
+const CLIP = new THREE.Plane(V(0, 0, -1), 0);                 // keeps z <= 0
+const CLIPPED = [];
+const mesh = (geo, mat, parent, clip = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; parent.add(m); if (clip) CLIPPED.push(m); return m; };
+const v2 = (p) => new THREE.Vector2(p[0], p[1]);
+function shapeOf(pts, holes = []) { const s = new THREE.Shape(pts.map(v2)); for (const h of holes) s.holes.push(new THREE.Path(h.map(v2))); return s; }
+function rectPts(x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+function circ(cx, cy, r, n = 40) { const P = []; for (let i = 0; i < n; i++) { const a = i / n * 2 * Math.PI; P.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } return P; }
+// x-y shape extruded along z from z0 to z1
+function ext(pts, holes, z0, z1, mat, parent, bev = 0.25) {
+  const g = new THREE.ExtrudeGeometry(shapeOf(pts, holes), { depth: Math.max(0.05, z1 - z0 - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 10 });
+  g.translate(0, 0, z0 + bev); return mesh(g, mat, parent); }
+const SEC = [];
+const sec = (pts, mat, parent, holes = []) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(pts, holes)), mat); m.position.z = -0.01; parent.add(m); SEC.push(m); return m; };
+const FX = G.FX, FT = G.FT, FH = G.FH, ZW = 22, ZE = 24;      // frame: end walls at |z| 22..24
+// ===================== paper + imprint =====================
+const PAPER = new THREE.Mesh(new THREE.BoxGeometry(150, 0.3, 190), M.paper); PAPER.position.set(-10, -0.15, 10); PAPER.receiveShadow = true; scene.add(PAPER); CLIPPED.push(PAPER);
+const imprintTex = (() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 320; const g = c.getContext('2d');
+  g.strokeStyle = '#b3122a'; g.lineWidth = 22; S.rrect(g, 24, 24, 976, 272, 40); g.stroke(); g.fillStyle = '#b3122a'; g.font = '200px Anton'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('APPROVED', 512, 172);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
+const IMPRINT = new THREE.Mesh(new THREE.PlaneGeometry(36.5, 12.2), new THREE.MeshStandardMaterial({ map: imprintTex, transparent: true, roughness: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+IMPRINT.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); IMPRINT.position.set(0, 0.02, 0); scene.add(IMPRINT);
+const INKLINE = mesh(new THREE.BoxGeometry(12.6, 0.12, 36), new THREE.MeshStandardMaterial({ color: 0xb3122a, roughness: 0.9 }), scene); INKLINE.position.set(0, 0.06, 0); INKLINE.castShadow = false;
+// ===================== stamp =====================
+const STAMP = new THREE.Group(); scene.add(STAMP);
+// fixed frame
+const FRAME = new THREE.Group(); STAMP.add(FRAME);
+const walls = [ext(rectPts(-FX, 0, -FX + FT, FH), [], -ZE, ZE, M.frameGlass, FRAME, 0.3), ext(rectPts(FX - FT, 0, FX, FH), [], -ZE, ZE, M.frameGlass, FRAME, 0.3),
+  ext(rectPts(-FX, 35.5, FX, FH), [], -ZW, ZW, M.frameGlass, FRAME, 0.3)];
+const END_FAR = ext(rectPts(-FX, 0, FX, FH), [G.TRACK_OUT, G.SLOT_OUT], -ZE, -ZW, M.frameGlass, FRAME, 0.2);
+const END_NEAR = ext(rectPts(-FX, 0, FX, FH), [G.TRACK_OUT, G.SLOT_OUT], ZW, ZE, M.frameGlass, FRAME, 0.2);
+for (const w of [...walls, END_FAR, END_NEAR]) { w.castShadow = false; w.renderOrder = 2; }
+const PADM = ext(rectPts(-12.5, G.PAD_B, 12.5, 35.5), [], -19.5, 19.5, M.pad, FRAME, 0.4);
+sec(rectPts(-FX, 0, -FX + FT, FH), M.cut, FRAME); sec(rectPts(FX - FT, 0, FX, FH), M.cut, FRAME); sec(rectPts(-FX, 35.5, FX, FH), M.cut, FRAME);
+sec(rectPts(-12.5, G.PAD_B, 12.5, 35.5), M.cutPad, FRAME);
+// handle (moves down by s): cap, skirt, end legs carrying the axle
+const HANDLE = new THREE.Group(); STAMP.add(HANDLE);
+const CAP = mesh(new K.RBox(38.6, 8, 58, 4, 3.2), M.shell, HANDLE); CAP.position.set(0, 65, 0);
+ext(rectPts(16.6, 45, 18.6, 62), [], -28, 28, M.shell, HANDLE, 0.3); ext(rectPts(-18.6, 45, -16.6, 62), [], -28, 28, M.shell, HANDLE, 0.3);
+const legPts = [[-18.6, 45], [-6, 45], [-6, G.A0 - 3.5], [6, G.A0 - 3.5], [6, 45], [18.6, 45], [18.6, 62], [-18.6, 62]];
+ext(legPts, [circ(0, G.A0, G.R_AX + 0.05)], -26.6, -24.6, M.shell, HANDLE, 0.3); ext(legPts, [circ(0, G.A0, G.R_AX + 0.05)], 24.6, 26.6, M.shell, HANDLE, 0.3);
+sec(rectPts(16.6, 45, 18.6, 62), M.cut, HANDLE); sec(rectPts(-18.6, 45, -16.6, 62), M.cut, HANDLE); sec([[-19.3, 61], [19.3, 61], [19.3, 67.6], [16.2, 69], [-16.2, 69], [-19.3, 67.6]], M.cut, HANDLE);
+const AXLE = new THREE.Group(); HANDLE.add(AXLE); AXLE.position.set(0, G.A0, 0);
+{ const a = K.shaft(M.steel, { d: 2 * G.R_AX, L: 53.6, ch: 0.3 }); AXLE.add(a); a.traverse(o => { if (o.isMesh) { CLIPPED.push(o); o.castShadow = true; } }); sec(circ(0, 0, G.R_AX), M.cut, AXLE); }
+// spring between the frame roof and the cap
+const SPRING = K.spring(M.spring, { R: 5.5, wire: 0.9, turns: 6, len: 61 - FH }); SPRING.position.set(0, FH, 0); scene.add(SPRING); CLIPPED.push(SPRING); STAMP.add(SPRING);
+// plate (turns about the axle): mount + rubber + hub, end arms with the peg
+const PLATE = new THREE.Group(); AXLE.add(PLATE);
+const W = G.W, D = G.D;
+ext(rectPts(-W, 0.6, W, D - 1.4), [], -19, 19, M.mount, PLATE, 0.3);
+const RUB = ext(rectPts(-W + 0.6, D - 1.4, W - 0.6, D), [], -18.4, 18.4, M.rubber, PLATE, 0.2);
+ext(circ(0, 0, 2.5), [circ(0, 0, G.R_AX + 0.05, 24)], -19, 19, M.mount, PLATE, 0.2);
+sec(rectPts(-W, 0.6, W, D - 1.4), M.cutPlate, PLATE); sec(rectPts(-W + 0.6, D - 1.4, W - 0.6, D), M.cutRub, PLATE); sec(circ(0, 0, 2.5), M.cutPlate, PLATE, [circ(0, 0, G.R_AX + 0.05, 24)]);
+const armPts = (() => { const P = []; const R = G.R_ARM; for (let i = 0; i <= 20; i++) { const a = Math.PI / 2 + i / 20 * Math.PI; P.push([2.6 * Math.cos(a), 2.6 * Math.sin(a)]); }
+  for (let i = 0; i <= 20; i++) { const a = -Math.PI / 2 + i / 20 * Math.PI; P.push([R + 2.3 * Math.cos(a), 2.3 * Math.sin(a)]); } return P; })();
+const ARMS = [ext(armPts, [circ(0, 0, G.R_AX + 0.05, 24)], -21.7, -19.2, M.mount, PLATE, 0.25), ext(armPts, [circ(0, 0, G.R_AX + 0.05, 24)], 19.2, 21.7, M.mount, PLATE, 0.25)];
+const PEGS = [ext(circ(G.R_ARM, 0, G.R_PEG, 28), [], -23.8, -21.6, M.peg, PLATE, 0.15), ext(circ(G.R_ARM, 0, G.R_PEG, 28), [], 21.6, 23.8, M.peg, PLATE, 0.15)];
+// table + backdrop
+K.backdrop(scene, { floorY: -0.31, R: 300, h: 900, width: 2500, zFront: 600, zBack: -400 });
+S.shadowAll(scene); for (const s of SEC) s.castShadow = s.receiveShadow = false; for (const w of [...walls, END_FAR, END_NEAR]) w.castShadow = false;
+const RIG = K.lightRig(scene, V(0, 30, 0), 70, { key: 2.3, rim: 1.4, fill: 0.6 }); RIG.key.shadow.bias = -0.0003;
+scene.add(new THREE.HemisphereLight(0xeaf0ff, 0x302418, 0.5));
+// ===================== kinematics =====================
+const DT = 1 / G.FPS_K;
+function kin(t) { t = Math.max(0, Math.min(LOOP - 1e-6, t)); const i = Math.min(KN.length - 2, Math.floor(t / DT)), u = (t - KN[i][0]) / DT; const a = KN[i], b = KN[i + 1];
+  if (a[3] !== b[3] || a[6] !== b[6]) return a; return a.map((v, j) => (j === 5 ? v : v + (b[j] - v) * u)); }
+const shake = (t, t0, amp) => { const u = t - t0; return (u > 0 && u < 0.3) ? amp * Math.exp(-u * 12) * Math.sin(u * 95) : 0; };
+const THUNKS = [H.thunk, T.thunk, T.rT];
+let KK = null;
+// hook reveal: lift 10 mm, then move aside (screen right) so the print shows
+function liftPos(L) { const u = L / 46, y = 10 * Math.min(1, u / 0.35), w = 55 * Math.max(0, (u - 0.3) / 0.7); return [0.45 * w, y, 0.9 * w]; }
+function setScene(t) {
+  const k = KK = kin(t); const [_, s, th, shot, lift, ink, pap] = k; const cut = shot === 1;
+  HANDLE.position.y = -s; PLATE.rotation.z = th * D2R;
+  SPRING.setLength(61 - s - FH);
+  { const p = liftPos(lift); STAMP.position.set(p[0], p[1], p[2]); }
+  END_FAR.material = cut ? M.wallSolid : M.frameGlass; for (const w of walls) w.material = cut ? M.frameSolid : M.frameGlass;
+  for (const m of CLIPPED) m.traverse(o => { if (o.isMesh) o.material.clippingPlanes = cut ? [CLIP] : []; });
+  for (const s2 of SEC) s2.visible = cut;
+  IMPRINT.visible = !!ink && !cut && lift > 0.5 || (!!ink && pap === 2 && s < 19.9 && s > -1 && t > T.rT);
+  INKLINE.visible = !!ink && cut;
+  K.glow(PLATE, cut && t > T.s3 && t < T.s4 ? 0.0 : 0);
+  K.glow(PEGS[0], cut && t > G.VO_AT[4] && t < T.s5 ? 0.7 : 0, 0xffd21f);
+  K.glow(SPRING, cut && t > T.s5 && t < T.ans ? 0.7 : 0, 0x46ffd2);
+  K.shoot(st, cut ? CAMC : CAME, t);
+  const sh = shake(t, THUNKS[0], 0.5) + shake(t, THUNKS[1], 0.35) + shake(t, THUNKS[2], 0.4);
+  if (sh) { st.camera.position.x += sh; st.camera.position.y += sh * 0.6; st.camera.updateMatrixWorld(); }
+}
+// ===================== camera: [t, tx, ty, tz, dist, elev, azim] =====================
+const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
+const HERO = [-4, 52, 330, 20, -34, 4];
+const CAME = [ck(0, ...HERO), ck(H.liftA, ...HERO), ck(H.liftB + 0.3, 6, 30, 335, 24, -34, 8), ck(T.cutIn, 6, 30, 330, 24, -34, 8), ck(T.ans, ...HERO), ck(LOOP, ...HERO)];
+const WIDE = [0, 15, 166, 8, -16, -6];
+const CAMC = [ck(0, ...WIDE), ck(LOOP, ...WIDE)];
+// ===================== overlay =====================
+const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
+function arrowC(g2, a, x0, y0, x1, y1, w, color) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; const ang = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0); g2.translate(x0, y0); g2.rotate(ang);
+  g2.shadowColor = 'rgba(0,0,0,0.55)'; g2.shadowBlur = 14; g2.fillStyle = color; g2.strokeStyle = '#1c0f00'; g2.lineWidth = 5; g2.beginPath(); g2.moveTo(0, -w / 2); g2.lineTo(L - w * 2, -w / 2); g2.lineTo(L - w * 2, -w * 1.25); g2.lineTo(L, 0); g2.lineTo(L - w * 2, w * 1.25); g2.lineTo(L - w * 2, w / 2); g2.lineTo(0, w / 2); g2.closePath(); g2.stroke(); g2.fill(); g2.restore(); }
+function line(g2, a, P, color, w = 9, dash = null) { if (a <= 0) return; g2.save(); g2.globalAlpha = a; g2.lineCap = 'round'; g2.lineJoin = 'round';
+  for (const [c, ww] of [['rgba(0,0,0,0.85)', w + 7], [color, w]]) { g2.strokeStyle = c; g2.lineWidth = ww; g2.setLineDash(dash && ww === w ? dash : []); g2.beginPath(); P.forEach((q, i) => i ? g2.lineTo(...q) : g2.moveTo(...q)); g2.stroke(); } g2.restore(); }
+function arcArrow(g2, a, cx, cy, r, a0, a1, w, color) { if (a <= 0) return; const n = 40, P = []; for (let i = 0; i <= n; i++) { const u = a0 + (a1 - a0) * i / n; P.push([cx + r * Math.cos(u), cy - r * Math.sin(u)]); }
+  line(g2, a, P.slice(0, n - 3), color, w); const [x0, y0] = P[n - 4], [x1, y1] = P[n]; arrowC(g2, a, x0, y0, x1, y1, w, color); }
+function ring(g2, x, y, r, color) { g2.save(); g2.lineWidth = 11; g2.strokeStyle = 'rgba(0,0,0,0.8)'; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.lineWidth = 6; g2.strokeStyle = color; g2.beginPath(); g2.arc(x, y, r, 0, 7); g2.stroke(); g2.restore(); }
+const hard = (t, a, b) => (t >= a && t < b) ? 1 : 0;
+const big = (g2, text, color, y = 1395, size = 62) => S.outlined(g2, text, S.CX, y, size, color);
+const ZF = -ZW + 0.05;                                          // far end wall inner face
+const pegNow = (k) => { const a = (G.PHI0 + k[2]) * D2R, A = G.A0 - k[1]; return [G.R_ARM * Math.cos(a), A + G.R_ARM * Math.sin(a)]; };
+function overlay(t) {
+  const g2 = st.g2; S.vignette(g2, 0); const k = KK || kin(t); const [_, s, th, shot, lift, ink, pap] = k;
+  for (const c of [T.cutIn, T.s2, T.s3, T.s4, T.s5, T.ans, T.back]) K.TXT.flash(g2, 0.05 * Math.max(0, 1 - Math.abs(t - c) / 0.09));
+  const A = G.A0 - s;
+  if (shot !== 1) {
+    const LP = liftPos(lift), off = (x, y, z) => wp(x + LP[0], y + LP[1], z + LP[2]);
+    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'INK PAD ON TOP.', 'HOW DOES IT PRINT?', 90);
+      const padP = off(-FX, 32.5, 2);
+      if (t < H.thunk) K.TXT.circle(g2, 1, padP[0], padP[1], 80, [-230, 190]);
+      if (t >= H.thunk - 0.03) { big(g2, 'THUNK!', '#ffffff', 1290, 84); }
+      if (t > H.liftB - 0.2) { const ip = wp(0, 0, 0); big(g2, 'IT PRINTS BELOW', '#ffd21f', 1395, 70); } }
+    else if (t >= T.ans && t < T.back) {
+      const yy = 520; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.84)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
+      S.outlined(g2, 'GOING DOWN TURNS IT OVER.', S.CX, yy - 10, 60, '#6fd0ff'); S.outlined(g2, 'INK ON TOP, PRINT BELOW.', S.CX, yy + 85, 60, '#ffd21f'); g2.restore(); }
+  } else {
+    const s1 = hard(t, T.s1, T.s2), s2 = hard(t, T.s2, T.s3), s3 = hard(t, T.s3, T.s4), s4 = hard(t, T.s4, T.s5), s5 = hard(t, T.s5, T.ans);
+    const pg = pegNow(k), pegP = wp(pg[0], pg[1], ZF), axP = wp(0, A, ZF);
+    const rub = wp(0, A + (th < 90 ? 1 : -1) * G.D, 0), padP = wp(-6, 33, 0);
+    if (t < T.s2) S.outlined(g2, 'CUT VIEW', S.CX, 1395, 50, '#c9d1db');
+    const slotP = G.SLOT_OUT.map(([x, y]) => wp(x, y, ZF)), trackP = G.TRACK.map(([x, y]) => wp(x, y, ZF));
+    if (s1) { if (t > G.VO_AT[2] + 0.2) S.tag(g2, 1, 'INK PAD', padP[0], padP[1], -60, 330, 56, '#ffffff');
+      if (t > G.VO_AT[2] + 1.0) S.tag(g2, 1, 'RUBBER, FACE UP', rub[0], rub[1] - 6, 60, 250, 54, '#ff6b7a'); }
+    if (s2) { if (t > G.VO_AT[3] + 0.3) { line(g2, 1, [...slotP, slotP[0]], '#ffffff', 6); S.tag(g2, 1, 'AXLE', axP[0], axP[1], 170, 190, 54, '#ffffff');
+        const top = wp(0, G.A0 + 3, ZF), bot = wp(0, G.A1 - 1, ZF); if (t < G.VO_AT[4]) { arrowC(g2, 1, top[0] - 130, top[1], top[0] - 130, bot[1], 22, '#ffffff'); S.outlined(g2, 'STRAIGHT DOWN', S.CX, 1290, 60, '#ffffff'); } }
+      if (t > G.VO_AT[4] + 0.3) { line(g2, 1, trackP, '#ffd21f', 10); S.tag(g2, 1, 'PEG', pegP[0], pegP[1], 110, -170, 54, '#ffd21f');
+        const mid = trackP[Math.floor(trackP.length * 0.62)]; S.tag(g2, 1, 'CURVED TRACK', mid[0], mid[1], -40, 230, 54, '#ffd21f'); } }
+    if (s3 || s4) { const n = Math.max(2, Math.round(trackP.length * Math.min(1, s / G.S))); line(g2, 1, trackP, 'rgba(255,210,31,0.45)', 8); line(g2, 1, trackP.slice(0, n), '#ffb21f', 10);
+      ring(g2, pegP[0], pegP[1], 26, '#ffd21f'); }
+    if (s3) { if (t > T.turnA && t < T.turnB) { const r = 150; arcArrow(g2, 1, axP[0], axP[1], r, (20 + th) * D2R, (70 + th) * D2R, 20, '#6fd0ff'); }
+      big(g2, 'GOING DOWN = TURNING', '#ffffff', 1290, 62); S.outlined(g2, 'SLOWED DOWN', S.CX, 1395, 48, '#c9d1db'); }
+    if (s4) { if (t >= T.thunk - 0.03) { big(g2, 'THUNK!', '#ffffff', 1290, 84); const ip = wp(4, 0.2, 0); S.tag(g2, 1, 'INK ON THE PAPER', ip[0], ip[1], 120, -260, 52, '#ff6b7a'); }
+      else S.tag(g2, 1, 'RUBBER, FACE DOWN', rub[0], rub[1], 90, -330, 52, '#ff6b7a'); }
+    if (s5) { const sp = wp(5.5, FH + 4, 0); 
+      if (t > T.upA && t < T.upB) { arrowC(g2, 1, sp[0] - 230, sp[1] + 120, sp[0] - 230, sp[1] - 110, 22, '#46ffd2'); }
+      line(g2, 1, trackP, '#ffd21f', 8); ring(g2, pegP[0], pegP[1], 26, '#ffd21f');
+      if (t > G.VO_AT[8] + 1.5) big(g2, 'BACK ONTO THE INK', '#46ffd2', 1395, 62); }
+    K.TXT.step(g2, s1, 1, 'RUBBER UP, ON THE INK', 62);
+    K.TXT.step(g2, s2, 2, 'TWO SLOTS IN THE FRAME', 62);
+    K.TXT.step(g2, s3, 3, 'THE TRACK TURNS IT', 62);
+    K.TXT.step(g2, s4, 4, 'FACE DOWN: PRINT', 62);
+    K.TXT.step(g2, s5, 5, 'THE SPRING PUSHES BACK', 62);
+  }
+  K.TXT.follow(g2, t >= LOOP - 1.25 ? 1 : 0);
+}
+window.motionPx = (t) => 0;
+S.install(st, setScene, overlay); window.ready = false;
+await document.fonts.load('40px Anton');
+window.ready = true;
+</script></body></html>
