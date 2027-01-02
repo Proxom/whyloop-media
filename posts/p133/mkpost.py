@@ -19,10 +19,10 @@ Sources:
 US 7124684 B1, Ink pad holder for self-inking stamp (the printing plate is held against the ink pad by springs; the turning pivot in the ends of the handle's legs passes through a vertical channel in the frame; pushing the handle flips the stamp 180 degrees to face the paper): https://patents.google.com/patent/US7124684B1/en
 US 6994025 B1, Self-inking hand stamp (the stamp is moved down and swiveled 180 degrees at the same time; pins in a vertical guide slot; control cams on the side walls reverse it; a pressure spring returns the handle to the inking position): https://patents.google.com/patent/US6994025B1/en
 EP 0438067 A2, Self inking hand stamp (the axle slides down along curved slots, which brings the die through a half turn so it prints through the open bottom): https://patents.google.com/patent/EP0438067A2/en"""
-alt = ("3D animation with a voiceover. A black self-inking stamp with a see-through blue frame stands on white paper, under the question Ink pad on top, how does it print? A red circle marks the ink pad inside the top of the frame. "
-       "The handle is pressed: thunk. The stamp moves aside and a red APPROVED print is on the paper: it prints below. "
+alt = ("3D animation with a voiceover. A black self-inking stamp with a see-through blue frame stands on white paper, under the question Ink pad on top, how does it print? A red circle marks the ink pad, glowing pink inside the top of the frame. "
+       "The handle is pressed: thunk. The stamp lifts, and a red APPROVED print is on the paper under it: but it prints below. "
        "Then a cut view, with the cut faces in red: 1, the ink pad at the top and the red rubber under it, facing up. "
-       "2, two slots in the frame's end wall: a straight slot with the axle, marked straight down, and a curved track with a yellow peg. "
+       "2, the handle glows blue, labeled handle carries the axle; two slots in the frame's end wall: a straight slot with the axle, marked straight down, and a curved track with a yellow peg. "
        "3, slowed down: as the axle slides down, the peg follows the curved track and the plate turns over, going down equals turning. "
        "4, the rubber faces down and hits the paper: thunk, ink on the paper. 5, the spring glows green and pushes the handle back up, and the track turns the plate back onto the ink. "
        "The payoff card reads Going down turns it over. Ink on top, print below, while the stamp prints again. A follow line appears and the video loops.")
