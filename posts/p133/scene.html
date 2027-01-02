@@ -47,7 +47,7 @@ function ext(pts, holes, z0, z1, mat, parent, bev = 0.25) {
   const g = new THREE.ExtrudeGeometry(shapeOf(pts, holes), { depth: Math.max(0.05, z1 - z0 - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev * 0.8, bevelSegments: 2, curveSegments: 10 });
   g.translate(0, 0, z0 + bev); return mesh(g, mat, parent); }
 const SEC = [];
-const sec = (pts, mat, parent, holes = []) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(pts, holes)), mat); m.position.z = -0.01; parent.add(m); SEC.push(m); return m; };
+const sec = (pts, mat, parent, holes = []) => { const m = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(pts, holes)), mat); m.position.z = -0.01; m.material = mat.clone(); m.material.polygonOffset = true; m.material.polygonOffsetFactor = -2; m.material.polygonOffsetUnits = -2; m.renderOrder = 3; parent.add(m); SEC.push(m); return m; };
 const FX = G.FX, FT = G.FT, FH = G.FH, ZW = 22, ZE = 24;      // frame: end walls at |z| 22..24
 // ===================== paper + imprint =====================
 const PAPER = new THREE.Mesh(new THREE.BoxGeometry(150, 0.3, 190), M.paper); PAPER.position.set(-10, -0.15, 10); PAPER.receiveShadow = true; scene.add(PAPER); CLIPPED.push(PAPER);
@@ -77,7 +77,7 @@ const legPts = [[-18.6, 45], [-6, 45], [-6, G.A0 - 3.5], [6, G.A0 - 3.5], [6, 45
 ext(legPts, [circ(0, G.A0, G.R_AX + 0.05)], -26.6, -24.6, M.shell, HANDLE, 0.3); ext(legPts, [circ(0, G.A0, G.R_AX + 0.05)], 24.6, 26.6, M.shell, HANDLE, 0.3);
 sec(rectPts(16.6, 45, 18.6, 62), M.cut, HANDLE); sec(rectPts(-18.6, 45, -16.6, 62), M.cut, HANDLE); sec([[-19.3, 61], [19.3, 61], [19.3, 67.6], [16.2, 69], [-16.2, 69], [-19.3, 67.6]], M.cut, HANDLE);
 const AXLE = new THREE.Group(); HANDLE.add(AXLE); AXLE.position.set(0, G.A0, 0);
-{ const a = K.shaft(M.steel, { d: 2 * G.R_AX, L: 53.6, ch: 0.3 }); AXLE.add(a); a.traverse(o => { if (o.isMesh) { CLIPPED.push(o); o.castShadow = true; } }); sec(circ(0, 0, G.R_AX), M.cut, AXLE); }
+{ const a = K.shaft(M.steel, { d: 2 * G.R_AX, L: 53.6, ch: 0.3 }); AXLE.add(a); a.traverse(o => { if (o.isMesh) { CLIPPED.push(o); o.castShadow = true; } }); { const c = sec(circ(0, 0, G.R_AX), M.cut, AXLE); c.position.z = -0.03; } }
 // spring between the frame roof and the cap
 const SPRING = K.spring(M.spring, { R: 5.5, wire: 0.9, turns: 6, len: 61 - FH }); SPRING.position.set(0, FH, 0); scene.add(SPRING); CLIPPED.push(SPRING); STAMP.add(SPRING);
 // plate (turns about the axle): mount + rubber + hub, end arms with the peg
@@ -104,7 +104,7 @@ const shake = (t, t0, amp) => { const u = t - t0; return (u > 0 && u < 0.3) ? am
 const THUNKS = [H.thunk, T.thunk, T.rT];
 let KK = null;
 // hook reveal: lift 10 mm, then move aside (screen right) so the print shows
-function liftPos(L) { const u = L / 46, y = 10 * Math.min(1, u / 0.35), w = 55 * Math.max(0, (u - 0.3) / 0.7); return [0.45 * w, y, 0.9 * w]; }
+function liftPos(L) { return [0, 18 * L / 46, 0]; }
 function setScene(t) {
   const k = KK = kin(t); const [_, s, th, shot, lift, ink, pap] = k; const cut = shot === 1;
   HANDLE.position.y = -s; PLATE.rotation.z = th * D2R;
@@ -115,7 +115,8 @@ function setScene(t) {
   for (const s2 of SEC) s2.visible = cut;
   IMPRINT.visible = !!ink && !cut && lift > 0.5 || (!!ink && pap === 2 && s < 19.9 && s > -1 && t > T.rT);
   INKLINE.visible = !!ink && cut;
-  K.glow(PLATE, cut && t > T.s3 && t < T.s4 ? 0.0 : 0);
+  K.glow(PADM, !cut && t < T.cutIn ? 0.9 : 0, 0xff3d6e);
+  K.glow(HANDLE, cut && t > G.VO_AT[3] && t < G.VO_AT[4] ? 0.6 : 0, 0x46a8ff);
   K.glow(PEGS[0], cut && t > G.VO_AT[4] && t < T.s5 ? 0.7 : 0, 0xffd21f);
   K.glow(SPRING, cut && t > T.s5 && t < T.ans ? 0.7 : 0, 0x46ffd2);
   K.shoot(st, cut ? CAMC : CAME, t);
@@ -124,9 +125,9 @@ function setScene(t) {
 }
 // ===================== camera: [t, tx, ty, tz, dist, elev, azim] =====================
 const ck = (t, x, y, dist, el, az, z = 0) => [t, x, y, z, dist, el, az];
-const HERO = [-4, 52, 330, 20, -34, 4];
-const CAME = [ck(0, ...HERO), ck(H.liftA, ...HERO), ck(H.liftB + 0.3, 6, 30, 335, 24, -34, 8), ck(T.cutIn, 6, 30, 330, 24, -34, 8), ck(T.ans, ...HERO), ck(LOOP, ...HERO)];
-const WIDE = [0, 15, 166, 8, -16, -6];
+const HERO = [-4, 42, 370, 20, -34, 4];
+const CAME = [ck(0, ...HERO), ck(LOOP, ...HERO)];
+const WIDE = [0, 24, 196, 8, -16, -6];
 const CAMC = [ck(0, ...WIDE), ck(LOOP, ...WIDE)];
 // ===================== overlay =====================
 const wp = (x, y, z = 0) => K.screenOf(st, null, x, y, z);
@@ -147,11 +148,11 @@ function overlay(t) {
   const A = G.A0 - s;
   if (shot !== 1) {
     const LP = liftPos(lift), off = (x, y, z) => wp(x + LP[0], y + LP[1], z + LP[2]);
-    if (t < T.cutIn) { K.TXT.hook(g2, 1, 'INK PAD ON TOP.', 'HOW DOES IT PRINT?', 90);
+    if (t < T.cutIn) { if (t < H.liftA) K.TXT.hook(g2, 1, 'INK PAD ON TOP.', 'HOW DOES IT PRINT?', 90);
       const padP = off(-FX, 32.5, 2);
       if (t < H.thunk) K.TXT.circle(g2, 1, padP[0], padP[1], 80, [-230, 190]);
-      if (t >= H.thunk - 0.03) { big(g2, 'THUNK!', '#ffffff', 1290, 84); }
-      if (t > H.liftB - 0.2) { const ip = wp(0, 0, 0); big(g2, 'IT PRINTS BELOW', '#ffd21f', 1395, 70); } }
+      if (t >= H.thunk - 0.03 && t < H.liftA) { big(g2, 'THUNK!', '#ffffff', 1290, 84); }
+      if (t >= H.liftA) { big(g2, 'BUT IT PRINTS BELOW', '#ffd21f', 425, 70); } }
     else if (t >= T.ans && t < T.back) {
       const yy = 520; g2.save(); g2.fillStyle = 'rgba(10,12,16,0.84)'; S.rrect(g2, 75, yy - 120, 845, 250, 28); g2.fill(); g2.strokeStyle = '#ffd21f'; g2.lineWidth = 5; g2.stroke();
       S.outlined(g2, 'GOING DOWN TURNS IT OVER.', S.CX, yy - 10, 60, '#6fd0ff'); S.outlined(g2, 'INK ON TOP, PRINT BELOW.', S.CX, yy + 85, 60, '#ffd21f'); g2.restore(); }
@@ -163,7 +164,8 @@ function overlay(t) {
     const slotP = G.SLOT_OUT.map(([x, y]) => wp(x, y, ZF)), trackP = G.TRACK.map(([x, y]) => wp(x, y, ZF));
     if (s1) { if (t > G.VO_AT[2] + 0.2) S.tag(g2, 1, 'INK PAD', padP[0], padP[1], -60, 330, 56, '#ffffff');
       if (t > G.VO_AT[2] + 1.0) S.tag(g2, 1, 'RUBBER, FACE UP', rub[0], rub[1] - 6, 60, 250, 54, '#ff6b7a'); }
-    if (s2) { if (t > G.VO_AT[3] + 0.3) { line(g2, 1, [...slotP, slotP[0]], '#ffffff', 6); S.tag(g2, 1, 'AXLE', axP[0], axP[1], 170, 190, 54, '#ffffff');
+    if (s2) { if (t > G.VO_AT[3] + 0.3) { line(g2, 1, [...slotP, slotP[0]], '#ffffff', 6); { const ax0 = wp(0, A, 0); S.tag(g2, 1, 'AXLE', ax0[0], ax0[1], 170, 190, 54, '#ffffff'); }
+        if (t < G.VO_AT[4]) { const hp = wp(17.6, 52 - s, 0); S.tag(g2, 1, 'HANDLE CARRIES THE AXLE', hp[0], hp[1], -40, 150, 50, '#6fc0ff'); }
         const top = wp(0, G.A0 + 3, ZF), bot = wp(0, G.A1 - 1, ZF); if (t < G.VO_AT[4]) { arrowC(g2, 1, top[0] - 130, top[1], top[0] - 130, bot[1], 22, '#ffffff'); S.outlined(g2, 'STRAIGHT DOWN', S.CX, 1290, 60, '#ffffff'); } }
       if (t > G.VO_AT[4] + 0.3) { line(g2, 1, trackP, '#ffd21f', 10); S.tag(g2, 1, 'PEG', pegP[0], pegP[1], 110, -170, 54, '#ffd21f');
         const mid = trackP[Math.floor(trackP.length * 0.62)]; S.tag(g2, 1, 'CURVED TRACK', mid[0], mid[1], -40, 230, 54, '#ffd21f'); } }
@@ -171,7 +173,7 @@ function overlay(t) {
       ring(g2, pegP[0], pegP[1], 26, '#ffd21f'); }
     if (s3) { if (t > T.turnA && t < T.turnB) { const r = 150; arcArrow(g2, 1, axP[0], axP[1], r, (20 + th) * D2R, (70 + th) * D2R, 20, '#6fd0ff'); }
       big(g2, 'GOING DOWN = TURNING', '#ffffff', 1290, 62); S.outlined(g2, 'SLOWED DOWN', S.CX, 1395, 48, '#c9d1db'); }
-    if (s4) { if (t >= T.thunk - 0.03) { big(g2, 'THUNK!', '#ffffff', 1290, 84); const ip = wp(4, 0.2, 0); S.tag(g2, 1, 'INK ON THE PAPER', ip[0], ip[1], 120, -260, 52, '#ff6b7a'); }
+    if (s4) { if (t >= T.thunk - 0.03) { big(g2, 'THUNK!', '#ffffff', 1000, 84); const ip = wp(4, 0.2, 0); S.tag(g2, 1, 'INK ON THE PAPER', ip[0], ip[1], 120, -260, 52, '#ff6b7a'); }
       else S.tag(g2, 1, 'RUBBER, FACE DOWN', rub[0], rub[1], 90, -330, 52, '#ff6b7a'); }
     if (s5) { const sp = wp(5.5, FH + 4, 0); 
       if (t > T.upA && t < T.upB) { arrowC(g2, 1, sp[0] - 230, sp[1] + 120, sp[0] - 230, sp[1] - 110, 22, '#46ffd2'); }
